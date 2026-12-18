@@ -272,13 +272,9 @@
     const faceImg = new Image();
     faceImg.crossOrigin = "anonymous";
     faceImg.onload = () => {
-      const sw = faceImg.width * 0.44;
-      const sh = faceImg.height * 0.66;
-      const sx = (faceImg.width - sw) * 0.5;
-      const sy = faceImg.height * 0.14;
-      faceCtx.drawImage(faceImg, sx, sy, sw, sh, 0, 0, faceCanvas.width, faceCanvas.height);
-      faceTex.needsUpdate = true;
-    };
+  faceCtx.drawImage(faceImg, 0, 0, faceCanvas.width, faceCanvas.height);
+  faceTex.needsUpdate = true;
+};
     faceImg.src = HUANGDI_IMG_SRC;
 
     const nextbot = new THREE.Mesh(
