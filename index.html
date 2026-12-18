@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>3D 逃離黃帝：別再打電話了！</title>
+  <title>Nextbot：逃離黃帝</title>
   <style>
     * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
     html, body {
@@ -12,20 +12,22 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #09090d;
+      background: #8c9aa6;
       color: #fff;
       font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
     }
-    #scene-wrap {
-      position: relative;
-      width: 100%;
-      height: 100%;
+    #scene-wrap { position: relative; width: 100%; height: 100%; }
+    canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      filter: contrast(1.08) saturate(0.92);
     }
     #hud {
       position: absolute;
-      top: 14px;
-      left: 14px;
-      right: 14px;
+      top: 12px;
+      left: 12px;
+      right: 12px;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -34,73 +36,73 @@
       z-index: 10;
       pointer-events: none;
       font-weight: bold;
-      text-shadow: 0 2px 8px rgba(0,0,0,0.9);
+      text-shadow: 0 2px 6px rgba(0,0,0,0.85);
     }
     .badge {
-      background: rgba(0, 0, 0, 0.65);
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      padding: 6px 12px;
-      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      padding: 5px 11px;
+      border-radius: 6px;
       font-size: 14px;
     }
     #sound-btn {
       pointer-events: auto;
       cursor: pointer;
-      background: rgba(255, 59, 48, 0.28);
-      border: 1px solid #ff3b30;
+      background: rgba(0, 0, 0, 0.65);
+      border: 1px solid #fff;
       color: #fff;
-      padding: 6px 12px;
-      border-radius: 999px;
+      padding: 5px 11px;
+      border-radius: 6px;
       font-size: 14px;
     }
     #danger-vignette {
       position: absolute;
       inset: 0;
       pointer-events: none;
-      background: radial-gradient(circle, transparent 48%, rgba(255, 0, 0, 0.7) 100%);
+      background: radial-gradient(circle, transparent 45%, rgba(180, 0, 0, 0.72) 100%);
       opacity: 0;
       z-index: 5;
-      transition: opacity 0.08s linear;
+      transition: opacity 0.06s linear;
     }
     #crosshair {
       position: absolute;
       left: 50%;
       top: 50%;
-      width: 8px;
-      height: 8px;
-      margin: -4px 0 0 -4px;
-      border-radius: 50%;
-      background: rgba(255, 255, 255, 0.75);
-      box-shadow: 0 0 8px rgba(255,255,255,0.8);
+      width: 6px;
+      height: 6px;
+      margin: -3px 0 0 -3px;
+      background: rgba(255, 255, 255, 0.85);
+      box-shadow: 0 0 4px #000;
       pointer-events: none;
       z-index: 8;
     }
     #quote-banner {
       position: absolute;
-      bottom: 20px;
+      bottom: 18px;
       left: 50%;
       transform: translateX(-50%);
-      background: rgba(255, 59, 48, 0.94);
+      background: rgba(0, 0, 0, 0.78);
+      border: 2px solid #ff3b30;
       color: #fff;
-      padding: 11px 20px;
-      border-radius: 12px;
-      font-size: 16px;
-      line-height: 1.45;
+      padding: 10px 18px;
+      border-radius: 6px;
+      font-size: 17px;
+      line-height: 1.4;
       font-weight: bold;
       max-width: 92%;
       text-align: center;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.65);
       pointer-events: none;
       z-index: 10;
     }
     #quote-banner.rage {
-      background: rgba(255, 214, 10, 0.96);
+      background: rgba(255, 214, 10, 0.95);
+      border-color: #111;
       color: #111;
     }
     .overlay {
       position: absolute;
       inset: 0;
-      background: rgba(0, 0, 0, 0.85);
+      background: rgba(12, 14, 18, 0.84);
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -111,15 +113,15 @@
     }
     .overlay h1 {
       margin: 0 0 10px;
-      font-size: 34px;
+      font-size: 32px;
       color: #ff453a;
-      text-shadow: 0 0 18px rgba(255, 69, 58, 0.65);
+      text-shadow: 0 2px 12px rgba(0,0,0,0.8);
     }
     .overlay p {
       margin: 6px 0;
-      color: #ddd;
-      line-height: 1.65;
-      max-width: 500px;
+      color: #e5e5e5;
+      line-height: 1.6;
+      max-width: 480px;
     }
     .btn {
       margin-top: 20px;
@@ -128,10 +130,9 @@
       font-weight: bold;
       color: #fff;
       background: #ff3b30;
-      border: none;
-      border-radius: 10px;
+      border: 2px solid #fff;
+      border-radius: 6px;
       cursor: pointer;
-      box-shadow: 0 4px 16px rgba(255, 59, 48, 0.5);
     }
     .btn:hover { background: #ff544a; }
     .hidden { display: none !important; }
@@ -144,30 +145,30 @@
     <div id="hud">
       <div class="badge">生存：<span id="time-txt">0.0</span>s</div>
       <div class="badge">距離：<span id="dist-txt">--</span>m</div>
-      <div class="badge">怒氣：<span id="stage-txt">煩躁</span></div>
+      <div class="badge">台詞：<span id="idx-txt">1</span>/19</div>
       <div class="badge">最佳：<span id="best-txt">0.0</span>s</div>
       <button id="sound-btn">🔊 音效：開</button>
     </div>
     <div id="quote-banner" class="hidden"></div>
 
     <div id="start-screen" class="overlay">
-      <h1>3D 逃離黃帝</h1>
-      <p>你打完第三通電話還不講話，現在他在 3D 空間裡鎖定你了。</p>
-      <p style="font-size:14px; color:#aaa;">
-        電腦：WASD / 方向鍵移動，點擊畫面鎖定滑鼠轉向（或用 Q/E 左右轉）<br>
+      <h1>逃離黃帝 (Nextbot 版)</h1>
+      <p>荒地大霧裡，戴口罩的黃帝正朝你貼地滑行過來。</p>
+      <p style="font-size:14px; color:#ccc;">
+        電腦：WASD / 方向鍵移動，點擊鎖定滑鼠轉向（或 Q/E 轉向）<br>
         手機：左半邊拖曳移動、右半邊拖曳轉向<br>
-        ⚠️ 站著不動超過 3 秒會觸發暴走加速！
+        ⚠️ 站著不動超過 3 秒會加速！
       </p>
-      <button class="btn" id="start-btn">進入 3D 追逐</button>
+      <button class="btn" id="start-btn">開始逃跑</button>
     </div>
 
     <div id="over-screen" class="overlay hidden">
-      <h1>被抓到了！</h1>
-      <p id="over-quote" style="font-size:20px; font-weight:bold; color:#ffd60a; margin:12px 0;">
+      <h1>你被糊臉了！</h1>
+      <p style="font-size:20px; font-weight:bold; color:#ffd60a; margin:12px 0;">
         「不要哭，我們男生不要那麼輕易的落淚。」
       </p>
-      <p>你撐了 <strong id="final-time">0.0</strong> 秒，聽了 <strong id="quote-count">0</strong> 句金句轟炸。</p>
-      <button class="btn" id="restart-btn">再打一通（重新開始）</button>
+      <p>撐了 <strong id="final-time">0.0</strong> 秒，最後聽到第 <strong id="final-idx">1</strong> 句。</p>
+      <button class="btn" id="restart-btn">再跑一次</button>
     </div>
   </div>
 
@@ -181,108 +182,359 @@
   <script type="module">
     import * as THREE from "three";
 
-    // ====== 1. 19 句金句與音源設定區 ======
-    // 未來在同層資料夾放 sounds/q01.mp3 ~ sounds/q19.mp3 即可自動播放！
+    // 19 句隨機抽播（q01.mp3 ~ q19.mp3）
     const QUOTES = [
-      { id: 1,  stage: "煩躁", text: "你要幹嘛啦", audio: "sounds/q01.mp3" },
-      { id: 2,  stage: "煩躁", text: "你可以不要一直打電話騷擾我嗎", audio: "sounds/q02.mp3" },
-      { id: 3,  stage: "煩躁", text: "那打電話來，一直打電話來，反覆騷擾是什麼意思？", audio: "sounds/q03.mp3" },
-      { id: 4,  stage: "煩躁", text: "打第一通接起來你不講話，啊你現在是要怎樣？", audio: "sounds/q04.mp3" },
-      { id: 5,  stage: "煩躁", text: "一直打一直打一直打，別人都不用休息嗎？是嗎？", audio: "sounds/q05.mp3" },
-
-      { id: 6,  stage: "升溫", text: "可以不要再撥打電話來騷擾我了嗎？", audio: "sounds/q06.mp3" },
-      { id: 7,  stage: "升溫", text: "你們傳訊息我 OK，但是不要打電話來騷擾，而且打很多次。", audio: "sounds/q07.mp3" },
-      { id: 8,  stage: "升溫", text: "啊我剛剛接起來你又不講話，擺明就是來鬧的，對嗎？對嗎？", audio: "sounds/q08.mp3" },
-      { id: 9,  stage: "升溫", text: "不講話是不是？你不講話是不是啊？", audio: "sounds/q09.mp3" },
-      { id: 10, stage: "升溫", text: "我在問你問題，然後不會講話？", audio: "sounds/q10.mp3" },
-      { id: 11, stage: "升溫", text: "你再給我不講話一句試試看！好聲好氣跟你講，他媽你給我不講話是怎樣？", audio: "sounds/q11.mp3" },
-
-      { id: 12, stage: "暴走", text: "你爸媽電話給我，不要逼我去查，電話給我，電話給我，我講第三次。", audio: "sounds/q12.mp3" },
-      { id: 13, stage: "暴走", text: "給了是不是？第一，我說要離開臺灣，你一定沒有把我的影片看完，麻煩去看完；第二，單挑小青我沒有義務，訂閱數三十幾萬打得完嗎？", audio: "sounds/q13.mp3" },
-      { id: 14, stage: "暴走", text: "對，打不完你也知道，重點是剛我有沒有接你電話了？有沒有？", audio: "sounds/q14.mp3" },
-      { id: 15, stage: "暴走", text: "打來你有沒有講話？", audio: "sounds/q15.mp3" },
-      { id: 16, stage: "暴走", text: "為什麼不講話？為什麼不講話？為什麼不講話？不要讓我生氣。", audio: "sounds/q16.mp3" },
-      { id: 17, stage: "暴走", text: "你打電話過去不講話，你以為我沒在聽？你打給你媽會不會說喂媽媽？什麼心態？我問你什麼心態？", audio: "sounds/q17.mp3" },
-      { id: 18, stage: "暴走", text: "你什麼心態？不要讓我問太多次，警告你不要他媽讓我問太多次喔！", audio: "sounds/q18.mp3" },
-      { id: 19, stage: "暴走", text: "我有義務跟你們單挑嗎？有嗎？有沒有？我在跟你講話！", audio: "sounds/q19.mp3" }
+      "你要幹嘛啦",
+      "你可以不要一直打電話騷擾我嗎",
+      "那打電話來，一直打電話來，反覆騷擾是什麼意思？",
+      "打第一通接起來你不講話，啊你現在是要怎樣？",
+      "一直打一直打一直打，別人都不用休息嗎？是嗎？",
+      "可以不要再撥打電話來騷擾我了嗎？",
+      "你們傳訊息我 OK，但是不要打電話來騷擾，而且打很多次。",
+      "啊我剛剛接起來你又不講話，擺明就是來鬧的，對嗎？對嗎？",
+      "不講話是不是？你不講話是不是啊？",
+      "我在問你問題，然後不會講話？",
+      "你再給我不講話一句試試看！好聲好氣跟你講，他媽你給我不講話是怎樣？",
+      "你爸媽電話給我，不要逼我去查，電話給我，電話給我，我講第三次。",
+      "給了是不是？第一，我說要離開臺灣，你一定沒有把我的影片看完，麻煩去看完；第二，單挑小青我沒有義務，訂閱數三十幾萬打得完嗎？",
+      "對，打不完你也知道，重點是剛我有沒有接你電話了？有沒有？",
+      "打來你有沒有講話？",
+      "為什麼不講話？為什麼不講話？為什麼不講話？不要讓我生氣。",
+      "你打電話過去不講話，你以為我沒在聽？你打給你媽會不會說喂媽媽？什麼心態？我問你什麼心態？",
+      "你什麼心態？不要讓我問太多次，警告你不要他媽讓我問太多次喔！",
+      "我有義務跟你們單挑嗎？有嗎？有沒有？我在跟你講話！"
     ];
 
-    const HUANGDI_IMG_URL = "https://upload.cc/i1/2026/09/18/YlOFdq.jpeg";
+    const AUDIO_LIST = QUOTES.map((_, i) => `sounds/q${String(i + 1).padStart(2, "0")}.mp3`);
+    const HUANGDI_IMG_SRC = "assets/huangdi.jpg";
 
-    // ====== 2. Three.js 場景初始化 ======
     const wrap = document.getElementById("scene-wrap");
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0b0b10);
-    scene.fog = new THREE.FogExp2(0x0b0b10, 0.032);
+    const SKY_FOG = 0xa9b6c2;
+    scene.background = new THREE.Color(SKY_FOG);
+    scene.fog = new THREE.FogExp2(SKY_FOG, 0.038);
 
-    const camera = new THREE.PerspectiveCamera(72, wrap.clientWidth / wrap.clientHeight, 0.1, 120);
+    const camera = new THREE.PerspectiveCamera(76, wrap.clientWidth / wrap.clientHeight, 0.1, 140);
     camera.rotation.order = "YXZ";
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    const renderer = new THREE.WebGLRenderer({ antialias: false });
     renderer.setSize(wrap.clientWidth, wrap.clientHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     wrap.appendChild(renderer.domElement);
 
-    scene.add(new THREE.AmbientLight(0xff6b6b, 0.7));
-    const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
-    dirLight.position.set(10, 20, 10);
-    scene.add(dirLight);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.9));
+    const sun = new THREE.DirectionalLight(0xfff4e0, 0.8);
+    sun.position.set(15, 25, 10);
+    scene.add(sun);
 
-    const ARENA_HALF = 24;
-    const grid = new THREE.GridHelper(ARENA_HALF * 2, 24, 0xff3b30, 0x262635);
-    scene.add(grid);
+    const sandCanvas = document.createElement("canvas");
+    sandCanvas.width = 256;
+    sandCanvas.height = 256;
+    const sCtx = sandCanvas.getContext("2d");
+    sCtx.fillStyle = "#b7aa93";
+    sCtx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 6000; i++) {
+      const v = 140 + Math.floor(Math.random() * 60);
+      sCtx.fillStyle = `rgb(${v}, ${v - 12}, ${v - 28})`;
+      sCtx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+    }
+    const sandTex = new THREE.CanvasTexture(sandCanvas);
+    sandTex.wrapS = THREE.RepeatWrapping;
+    sandTex.wrapT = THREE.RepeatWrapping;
+    sandTex.repeat.set(16, 16);
 
+    const ARENA_HALF = 45;
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(ARENA_HALF * 2, ARENA_HALF * 2),
-      new THREE.MeshStandardMaterial({ color: 0x12121a, roughness: 0.9 })
+      new THREE.MeshLambertMaterial({ map: sandTex })
     );
     floor.rotation.x = -Math.PI / 2;
     scene.add(floor);
 
-    const obstacles = [];
-    const pillarGeo = new THREE.BoxGeometry(2.2, 5.5, 2.2);
-    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x1f1f2d, roughness: 0.6 });
-    [[-9, -9], [9, -9], [-9, 9], [9, 9], [0, 0], [-15, 0], [15, 0]].forEach(([x, z]) => {
-      const m = new THREE.Mesh(pillarGeo, pillarMat);
-      m.position.set(x, 2.75, z);
+    const rockMat = new THREE.MeshLambertMaterial({ color: 0x7d7668 });
+    [
+      [-18, -22, 6, 4, 5], [22, -16, 7, 3, 6], [-24, 14, 5, 5, 5],
+      [18, 24, 8, 4, 4], [0, -32, 10, 6, 5], [-30, -4, 6, 4, 8]
+    ].forEach(([x, z, w, h, d]) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), rockMat);
+      m.position.set(x, h / 2, z);
       scene.add(m);
-      obstacles.push({ x, z, r: 1.55 });
     });
 
-    // 3D 黃帝看板 + 頭頂字幕牌（自動換行）
-    const loader = new THREE.TextureLoader();
-    const huangdiTex = loader.load(HUANGDI_IMG_URL);
-    const huangdiGroup = new THREE.Group();
+    const faceCanvas = document.createElement("canvas");
+    faceCanvas.width = 256;
+    faceCanvas.height = 256;
+    const faceCtx = faceCanvas.getContext("2d");
+    const faceTex = new THREE.CanvasTexture(faceCanvas);
+    faceTex.magFilter = THREE.NearestFilter;
+    faceTex.minFilter = THREE.NearestFilter;
 
-    const photoPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(4.2, 4.2),
-      new THREE.MeshBasicMaterial({ map: huangdiTex, side: THREE.DoubleSide })
+    const faceImg = new Image();
+    faceImg.crossOrigin = "anonymous";
+    faceImg.onload = () => {
+      const sw = faceImg.width * 0.44;
+      const sh = faceImg.height * 0.66;
+      const sx = (faceImg.width - sw) * 0.5;
+      const sy = faceImg.height * 0.14;
+      faceCtx.drawImage(faceImg, sx, sy, sw, sh, 0, 0, faceCanvas.width, faceCanvas.height);
+      faceTex.needsUpdate = true;
+    };
+    faceImg.src = HUANGDI_IMG_SRC;
+
+    const nextbot = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.8, 3.8),
+      new THREE.MeshBasicMaterial({ map: faceTex, side: THREE.DoubleSide })
     );
-    photoPlane.position.y = 2.4;
-    huangdiGroup.add(photoPlane);
+    nextbot.position.set(0, 2.0, -24);
+    scene.add(nextbot);
 
-    const halo = new THREE.Mesh(
-      new THREE.RingGeometry(2.2, 2.55, 32),
-      new THREE.MeshBasicMaterial({ color: 0xff3b30, side: THREE.DoubleSide })
-    );
-    halo.position.set(0, 2.4, -0.05);
-    huangdiGroup.add(halo);
+    const timeTxt = document.getElementById("time-txt");
+    const distTxt = document.getElementById("dist-txt");
+    const idxTxt = document.getElementById("idx-txt");
+    const bestTxt = document.getElementById("best-txt");
+    const quoteBanner = document.getElementById("quote-banner");
+    const vignette = document.getElementById("danger-vignette");
+    const startScreen = document.getElementById("start-screen");
+    const overScreen = document.getElementById("over-screen");
+    const finalTimeTxt = document.getElementById("final-time");
+    const finalIdxTxt = document.getElementById("final-idx");
+    const soundBtn = document.getElementById("sound-btn");
 
-    const labelCanvas = document.createElement("canvas");
-    labelCanvas.width = 1024;
-    labelCanvas.height = 240;
-    const labelCtx = labelCanvas.getContext("2d");
-    const labelTex = new THREE.CanvasTexture(labelCanvas);
-    const labelMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(7.6, 1.78),
-      new THREE.MeshBasicMaterial({ map: labelTex, transparent: true, side: THREE.DoubleSide })
-    );
-    labelMesh.position.y = 5.45;
-    huangdiGroup.add(labelMesh);
+    let soundOn = true;
+    let audioCtx = null;
+    let currentAudio = null;
+    let quoteIdx = 0;
+    let lastPickedIdx = -1;
+    let fallbackTimer = 0;
 
-    scene.add(huangdiGroup);
+    soundBtn.addEventListener("click", () => {
+      soundOn = !soundOn;
+      soundBtn.textContent = soundOn ? "🔊 音效：開" : "🔇 音效：關";
+      if (!soundOn && currentAudio) currentAudio.pause();
+    });
 
-    function wrapChineseText(ctx, text, maxWidth, maxLines = 2) {
-      const lines = [];
-      let line = "";
-      for (const ch of text) {
+    function playBeep(freq = 200, dur = 0.08) {
+      if (!soundOn) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.value = freq;
+        gain.gain.value = 0.04;
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + dur);
+      } catch (e) {}
+    }
+
+    function pickRandomIndex() {
+      const candidates = [];
+      for (let i = 0; i < QUOTES.length; i++) {
+        if (i !== lastPickedIdx) candidates.push(i);
+      }
+      const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+      lastPickedIdx = chosen;
+      return chosen;
+    }
+
+    function playRandomQuote() {
+      quoteIdx = pickRandomIndex();
+      idxTxt.textContent = String(quoteIdx + 1);
+      quoteBanner.textContent = `黃帝（${quoteIdx + 1}/19）：「${QUOTES[quoteIdx]}」`;
+      quoteBanner.classList.remove("hidden");
+      quoteBanner.classList.toggle("rage", quoteIdx >= 11);
+
+      if (currentAudio) {
+        currentAudio.onended = null;
+        currentAudio.onerror = null;
+        currentAudio.pause();
+      }
+
+      if (!soundOn) {
+        fallbackTimer = 2.6;
+        return;
+      }
+
+      const audio = new Audio(AUDIO_LIST[quoteIdx]);
+      currentAudio = audio;
+      let handledEnd = false;
+      const advance = () => {
+        if (handledEnd || !running) return;
+        handledEnd = true;
+        playRandomQuote();
+      };
+
+      audio.addEventListener("ended", advance, { once: true });
+      audio.addEventListener("error", () => {
+        playBeep(190 + (quoteIdx % 5) * 30, 0.09);
+        fallbackTimer = 2.6;
+      }, { once: true });
+
+      audio.play().catch(() => {
+        playBeep(190 + (quoteIdx % 5) * 30, 0.09);
+        fallbackTimer = 2.6;
+      });
+    }
+
+    let running = false;
+    let startTime = 0;
+    let elapsed = 0;
+    let bestTime = Number(localStorage.getItem("huangdi_nextbot_best") || 0);
+    bestTxt.textContent = bestTime.toFixed(1);
+
+    let yaw = 0, pitch = 0, stillTime = 0, rageTimer = 0, shake = 0;
+    const keys = {};
+    window.addEventListener("keydown", (e) => { keys[e.key.toLowerCase()] = true; });
+    window.addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
+
+    renderer.domElement.addEventListener("click", () => {
+      if (running && document.pointerLockElement !== renderer.domElement) {
+        renderer.domElement.requestPointerLock?.();
+      }
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (!running || document.pointerLockElement !== renderer.domElement) return;
+      yaw -= e.movementX * 0.0024;
+      pitch = Math.max(-0.55, Math.min(0.55, pitch - e.movementY * 0.002));
+    });
+
+    let moveTouch = null, lookTouch = null;
+    renderer.domElement.addEventListener("touchstart", (e) => {
+      for (const t of e.changedTouches) {
+        if (t.clientX < window.innerWidth * 0.5 && !moveTouch) moveTouch = { id: t.identifier, x: t.clientX, y: t.clientY };
+        else if (!lookTouch) lookTouch = { id: t.identifier, x: t.clientX, y: t.clientY };
+      }
+    }, { passive: true });
+    renderer.domElement.addEventListener("touchmove", (e) => {
+      for (const t of e.changedTouches) {
+        if (moveTouch && t.identifier === moveTouch.id) {
+          keys._tx = Math.max(-1, Math.min(1, (t.clientX - moveTouch.x) / 50));
+          keys._ty = Math.max(-1, Math.min(1, (t.clientY - moveTouch.y) / 50));
+        }
+        if (lookTouch && t.identifier === lookTouch.id) {
+          yaw -= (t.clientX - lookTouch.x) * 0.006;
+          lookTouch.x = t.clientX;
+          lookTouch.y = t.clientY;
+        }
+      }
+    }, { passive: true });
+    renderer.domElement.addEventListener("touchend", (e) => {
+      for (const t of e.changedTouches) {
+        if (moveTouch && t.identifier === moveTouch.id) { moveTouch = null; keys._tx = 0; keys._ty = 0; }
+        if (lookTouch && t.identifier === lookTouch.id) lookTouch = null;
+      }
+    });
+
+    function startGame() {
+      running = true;
+      startScreen.classList.add("hidden");
+      overScreen.classList.add("hidden");
+      camera.position.set(0, 1.8, 18);
+      yaw = 0; pitch = 0;
+      nextbot.position.set(0, 2.0, -24);
+      elapsed = 0;
+      startTime = performance.now();
+      stillTime = 0; rageTimer = 0; shake = 0; fallbackTimer = 0;
+      lastPickedIdx = -1;
+      playRandomQuote();
+      lastTime = performance.now();
+      requestAnimationFrame(animate);
+    }
+
+    function gameOver() {
+      running = false;
+      document.exitPointerLock?.();
+      if (currentAudio) currentAudio.pause();
+      if (elapsed > bestTime) {
+        bestTime = elapsed;
+        localStorage.setItem("huangdi_nextbot_best", bestTime.toFixed(1));
+        bestTxt.textContent = bestTime.toFixed(1);
+      }
+      finalTimeTxt.textContent = elapsed.toFixed(1);
+      finalIdxTxt.textContent = String(quoteIdx + 1);
+      quoteBanner.classList.add("hidden");
+      vignette.style.opacity = "0";
+      overScreen.classList.remove("hidden");
+      playBeep(130, 0.22);
+    }
+
+    document.getElementById("start-btn").addEventListener("click", startGame);
+    document.getElementById("restart-btn").addEventListener("click", startGame);
+    window.addEventListener("resize", () => {
+      camera.aspect = wrap.clientWidth / wrap.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+    });
+
+    let lastTime = performance.now();
+    function animate(now) {
+      if (!running) return;
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+      elapsed = (now - startTime) / 1000;
+      timeTxt.textContent = elapsed.toFixed(1);
+
+      if (fallbackTimer > 0) {
+        fallbackTimer -= dt;
+        if (fallbackTimer <= 0) playRandomQuote();
+      }
+
+      if (keys["q"]) yaw += 2.2 * dt;
+      if (keys["e"]) yaw -= 2.2 * dt;
+
+      let forward = (keys["w"] || keys["arrowup"] ? 1 : 0) - (keys["s"] || keys["arrowdown"] ? 1 : 0) - (keys._ty || 0);
+      let strafe = (keys["d"] || keys["arrowright"] ? 1 : 0) - (keys["a"] || keys["arrowleft"] ? 1 : 0) + (keys._tx || 0);
+      const moved = Math.hypot(forward, strafe) > 0.15;
+
+      if (moved) {
+        const len = Math.hypot(forward, strafe);
+        forward /= len; strafe /= len;
+        const speed = 11.0 * dt;
+        const sin = Math.sin(yaw), cos = Math.cos(yaw);
+        camera.position.x += (-sin * forward + cos * strafe) * speed;
+        camera.position.z += (-cos * forward - sin * strafe) * speed;
+        stillTime = 0;
+      } else {
+        stillTime += dt;
+        if (stillTime > 3 && rageTimer <= 0) {
+          rageTimer = 2.6;
+          stillTime = 0;
+          shake = 0.25;
+        }
+      }
+
+      camera.position.x = Math.max(-ARENA_HALF + 2, Math.min(ARENA_HALF - 2, camera.position.x));
+      camera.position.z = Math.max(-ARENA_HALF + 2, Math.min(ARENA_HALF - 2, camera.position.z));
+
+      if (rageTimer > 0) rageTimer -= dt;
+      const dx = camera.position.x - nextbot.position.x;
+      const dz = camera.position.z - nextbot.position.z;
+      const dist = Math.hypot(dx, dz) || 0.001;
+      const botSpeed = Math.min(13.5, 5.5 + elapsed * 0.2 + (rageTimer > 0 ? 3.5 : 0));
+      nextbot.position.x += (dx / dist) * botSpeed * dt;
+      nextbot.position.z += (dz / dist) * botSpeed * dt;
+      nextbot.lookAt(camera.position.x, nextbot.position.y, camera.position.z);
+
+      distTxt.textContent = dist.toFixed(1);
+      const danger = Math.max(0, Math.min(1, 1 - dist / 16));
+      vignette.style.opacity = (danger * 0.85).toFixed(2);
+      if (danger > 0.3) shake = Math.max(shake, danger * 0.07);
+      shake = Math.max(0, shake - dt * 0.55);
+
+      camera.rotation.y = yaw;
+      camera.rotation.x = pitch + (Math.random() - 0.5) * shake;
+      camera.rotation.z = (Math.random() - 0.5) * shake * 0.8;
+
+      if (dist < 2.2) {
+        gameOver();
+        return;
+      }
+
+      renderer.render(scene, camera);
+      requestAnimationFrame(animate);
+    }
+  </script>
+</body>
+</html>
