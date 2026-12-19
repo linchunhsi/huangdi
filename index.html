@@ -76,6 +76,29 @@
       pointer-events: none;
       z-index: 8;
     }
+    #rage-alert {
+      position: absolute;
+      top: 64px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 8px 18px;
+      border-radius: 8px;
+      background: rgba(200, 0, 0, 0.85);
+      border: 2px solid #fff;
+      color: #fff;
+      font-size: clamp(18px, 4vw, 24px);
+      font-weight: 900;
+      letter-spacing: 1px;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+      pointer-events: none;
+      z-index: 12;
+      white-space: nowrap;
+      animation: ragePulse 0.35s infinite alternate;
+    }
+    @keyframes ragePulse {
+      from { transform: translateX(-50%) scale(1); }
+      to { transform: translateX(-50%) scale(1.08); }
+    }
     .overlay {
       position: absolute;
       inset: 0;
@@ -93,6 +116,17 @@
       font-size: 32px;
       color: #ff453a;
       text-shadow: 0 2px 12px rgba(0,0,0,0.8);
+    }
+    #over-screen h1 {
+      font-size: clamp(54px, 11vw, 118px);
+      line-height: 1.05;
+      letter-spacing: 4px;
+      margin: 0 0 14px;
+      color: #ff3b30;
+      text-shadow:
+        0 0 24px rgba(255, 59, 48, 0.75),
+        0 6px 0 #111,
+        0 12px 28px rgba(0, 0, 0, 0.95);
     }
     .overlay p {
       margin: 6px 0;
@@ -113,23 +147,13 @@
     }
     .btn:hover { background: #ff544a; }
     .hidden { display: none !important; }
-    #over-screen h1 {
-      font-size: clamp(54px, 11vw, 118px);
-      line-height: 1.05;
-      letter-spacing: 4px;
-      margin: 0 0 14px;
-      color: #ff3b30;
-      text-shadow:
-        0 0 24px rgba(255, 59, 48, 0.75),
-        0 6px 0 #111,
-        0 12px 28px rgba(0, 0, 0, 0.95);
-    }
   </style>
 </head>
 <body>
   <div id="scene-wrap">
     <div id="danger-vignette"></div>
     <div id="crosshair"></div>
+    <div id="rage-alert" class="hidden">⚠️ 黃帝生氣了！牠要加速了！</div>
     <div id="hud">
       <div class="badge">生存：<span id="time-txt">0.0</span>s</div>
       <div class="badge">距離：<span id="dist-txt">--</span>m</div>
@@ -301,6 +325,7 @@
     const idxTxt = document.getElementById("idx-txt");
     const bestTxt = document.getElementById("best-txt");
     const vignette = document.getElementById("danger-vignette");
+    const rageAlert = document.getElementById("rage-alert");
     const startScreen = document.getElementById("start-screen");
     const overScreen = document.getElementById("over-screen");
     const finalTimeTxt = document.getElementById("final-time");
@@ -312,7 +337,8 @@
     let nearAudio = null;
     let overAudio = null;
     let quoteIdx = 0;
-    let lastPickedIdx = -1;
+    let recentHistory = [];
+    const NO_REPEAT_WINDOW = 4;
     let lastNearIdx = -1;
     let lastGameoverIdx = -1;
     let fallbackTimer = 0;
@@ -361,9 +387,24 @@
       return candidates[Math.floor(Math.random() * candidates.length)];
     }
 
+    function pickRandomIndexNoRecent(length) {
+      if (length <= 1) return 0;
+      const blocked = new Set(recentHistory.slice(-NO_REPEAT_WINDOW));
+      const candidates = [];
+      for (let i = 0; i < length; i++) {
+        if (!blocked.has(i)) candidates.push(i);
+      }
+      const pool = candidates.length > 0
+        ? candidates
+        : Array.from({ length }, (_, i) => i).filter(i => i !== recentHistory[recentHistory.length - 1]);
+      const chosen = pool[Math.floor(Math.random() * pool.length)];
+      recentHistory.push(chosen);
+      if (recentHistory.length > length) recentHistory.shift();
+      return chosen;
+    }
+
     function playRandomQuote() {
-      quoteIdx = pickRandomIndex(AUDIO_LIST.length, lastPickedIdx);
-      lastPickedIdx = quoteIdx;
+      quoteIdx = pickRandomIndexNoRecent(AUDIO_LIST.length);
       if (idxTxt) idxTxt.textContent = String(quoteIdx + 1);
 
       stopAudio(currentAudio);
@@ -463,13 +504,14 @@
       running = true;
       startScreen.classList.add("hidden");
       overScreen.classList.add("hidden");
+      if (rageAlert) rageAlert.classList.add("hidden");
       camera.position.set(0, 1.8, 18);
       yaw = 0; pitch = 0;
       nextbot.position.set(0, 2.0, -24);
       elapsed = 0;
       startTime = performance.now();
       stillTime = 0; rageTimer = 0; shake = 0; fallbackTimer = 0; nearCooldown = 0;
-      lastPickedIdx = -1;
+      recentHistory = [];
       playRandomQuote();
       lastTime = performance.now();
       requestAnimationFrame(animate);
@@ -489,6 +531,7 @@
         if (bestTxt) bestTxt.textContent = bestTime.toFixed(1);
       }
       if (finalTimeTxt) finalTimeTxt.textContent = elapsed.toFixed(1);
+      if (rageAlert) rageAlert.classList.add("hidden");
       vignette.style.opacity = "0";
       renderer.render(scene, camera);
       overScreen.classList.remove("hidden");
@@ -556,7 +599,13 @@
 
       resolveWallCollisions(camera.position, 0.9);
 
-      if (rageTimer > 0) rageTimer -= dt;
+      if (rageTimer > 0) {
+        rageTimer -= dt;
+        if (rageAlert) rageAlert.classList.remove("hidden");
+      } else {
+        if (rageAlert) rageAlert.classList.add("hidden");
+      }
+
       const dx = camera.position.x - nextbot.position.x;
       const dz = camera.position.z - nextbot.position.z;
       const dist = Math.hypot(dx, dz) || 0.001;
