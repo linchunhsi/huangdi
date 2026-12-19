@@ -217,7 +217,7 @@
     floor.rotation.x = -Math.PI / 2;
     scene.add(floor);
 
-const rockMat = new THREE.MeshLambertMaterial({ color: 0x7d7668 });
+    const rockMat = new THREE.MeshLambertMaterial({ color: 0x7d7668 });
     const OBSTACLES = [
       [-18, -22, 6, 4, 5], [22, -16, 7, 3, 6], [-24, 14, 5, 5, 5],
       [18, 24, 8, 4, 4], [0, -32, 10, 6, 5], [-30, -4, 6, 4, 8]
@@ -479,7 +479,7 @@ const rockMat = new THREE.MeshLambertMaterial({ color: 0x7d7668 });
         bestTxt.textContent = bestTime.toFixed(1);
       }
       finalTimeTxt.textContent = elapsed.toFixed(1);
-      finalIdxTxt.textContent = String(quoteIdx + 1);
+      if (finalIdxTxt) finalIdxTxt.textContent = String(quoteIdx + 1);
       vignette.style.opacity = "0";
       overScreen.classList.remove("hidden");
 
@@ -544,9 +544,8 @@ const rockMat = new THREE.MeshLambertMaterial({ color: 0x7d7668 });
         }
       }
 
-      camera.position.x = Math.max(-ARENA_HALF + 2, Math.min(ARENA_HALF - 2, camera.position.x));
-      camera.position.z = Math.max(-ARENA_HALF + 2, Math.min(ARENA_HALF - 2, camera.position.z));
       resolveWallCollisions(camera.position, 0.9);
+
       if (rageTimer > 0) rageTimer -= dt;
       const dx = camera.position.x - nextbot.position.x;
       const dz = camera.position.z - nextbot.position.z;
