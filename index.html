@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>打給黃帝：逃離黃帝</title>
   <meta name="description" content="荒地大霧裡，躲開貼地滑行的黃帝。">
   <meta property="og:type" content="website">
@@ -11,12 +11,20 @@
   <meta property="og:description" content="荒地大霧裡，躲開貼地滑行的黃帝。">
   <meta property="og:image" content="https://linchunhsi.github.io/huangdi_chasing/assets/huangdi.jpg">
   <style>
-    *, *::before, *::after { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    *, *::before, *::after {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-text-size-adjust: 100%;
+    }
     html, body {
+      position: fixed;
+      inset: 0;
       margin: 0;
       padding: 0;
       width: 100%;
-      height: 100%;
+      height: 100dvh;
       overflow: hidden;
       overscroll-behavior: none;
       touch-action: none;
@@ -25,9 +33,10 @@
       font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
     }
     #scene-wrap {
-      position: relative;
+      position: fixed;
+      inset: 0;
       width: 100%;
-      height: 100%;
+      height: 100dvh;
       touch-action: none;
       overflow: hidden;
     }
@@ -40,7 +49,7 @@
     }
     #hud {
       position: absolute;
-      top: 12px;
+      top: max(12px, env(safe-area-inset-top));
       left: 12px;
       right: 12px;
       display: flex;
@@ -69,6 +78,7 @@
       padding: 5px 11px;
       border-radius: 6px;
       font-size: 14px;
+      touch-action: manipulation;
     }
     #danger-vignette {
       position: absolute;
@@ -131,6 +141,7 @@
       z-index: 14;
       pointer-events: none;
       display: none;
+      touch-action: none;
     }
     @media (hover: none) and (pointer: coarse) {
       #mobile-controls.is-active { display: block; }
@@ -138,7 +149,7 @@
     #joystick-base {
       position: absolute;
       left: 24px;
-      bottom: 28px;
+      bottom: max(28px, env(safe-area-inset-bottom));
       width: 124px;
       height: 124px;
       border-radius: 50%;
@@ -165,14 +176,14 @@
       top: 0;
       right: 0;
       bottom: 0;
-      width: 52%;
+      width: 54%;
       pointer-events: auto;
       touch-action: none;
     }
     .look-hint {
       position: absolute;
       right: 22px;
-      bottom: 34px;
+      bottom: max(34px, env(safe-area-inset-bottom));
       font-size: 13px;
       color: rgba(255, 255, 255, 0.65);
       background: rgba(0, 0, 0, 0.35);
@@ -193,6 +204,7 @@
       text-align: center;
       padding: 24px;
       z-index: 20;
+      touch-action: manipulation;
     }
     .overlay h1 {
       margin: 0 0 10px;
@@ -227,6 +239,7 @@
       border: 2px solid #fff;
       border-radius: 6px;
       cursor: pointer;
+      touch-action: manipulation;
     }
     .btn:hover { background: #ff544a; }
     .hidden { display: none !important; }
@@ -286,7 +299,7 @@
     import * as THREE from "three";
 
     const SOUND_BASE = "assets/sounds";
-    const AUDIO_EXT = ".m4a"; // 若全部是 mp3，改成 ".mp3"
+    const AUDIO_EXT = ".m4a";
     const HUANGDI_IMG_SRC = "assets/huangdi.jpg";
     const PILLAR_IMG_SRCS = [
       "assets/pillar_1.jpg",
@@ -316,7 +329,8 @@
     scene.background = new THREE.Color(SKY_FOG);
     scene.fog = new THREE.FogExp2(SKY_FOG, 0.022);
 
-    const camera = new THREE.PerspectiveCamera(76, wrap.clientWidth / wrap.clientHeight, 0.1, 220);
+    const BASE_FOV = 76;
+    const camera = new THREE.PerspectiveCamera(BASE_FOV, wrap.clientWidth / wrap.clientHeight, 0.1, 220);
     camera.rotation.order = "YXZ";
 
     const renderer = new THREE.WebGLRenderer({ antialias: false });
@@ -704,6 +718,19 @@
     window.addEventListener("keydown", (e) => { keys[e.key.toLowerCase()] = true; });
     window.addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
 
+    // 擋住 iOS Safari / 手機瀏覽器雙指縮放與雙擊放大
+    ["gesturestart", "gesturechange", "gestureend"].forEach((ev) => {
+      document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+    });
+    window.addEventListener("dblclick", (e) => e.preventDefault(), { passive: false });
+    window.addEventListener("touchstart", (e) => {
+      if (e.touches.length > 1) e.preventDefault();
+    }, { passive: false });
+    window.addEventListener("touchmove", (e) => {
+      if (e.target && e.target.closest && e.target.closest("button")) return;
+      e.preventDefault();
+    }, { passive: false });
+
     renderer.domElement.addEventListener("click", () => {
       if (running && document.pointerLockElement !== renderer.domElement) {
         renderer.domElement.requestPointerLock?.();
@@ -715,14 +742,14 @@
       pitch = Math.max(-0.55, Math.min(0.55, pitch - e.movementY * 0.002));
     });
 
-    // 手機虛擬搖桿邏輯（防止觸發視窗捲動）
-    let joyTouchId = null;
+    // 手機虛擬搖桿（Pointer Capture 鎖定）
+    let joyPointerId = null;
     let joyOriginX = 0;
     let joyOriginY = 0;
     const JOY_MAX_RADIUS = 38;
 
     function resetJoystick() {
-      joyTouchId = null;
+      joyPointerId = null;
       keys._tx = 0;
       keys._ty = 0;
       joystickKnob.style.transform = "translate(0px, 0px)";
@@ -741,76 +768,63 @@
       keys._ty = dy / JOY_MAX_RADIUS;
     }
 
-    joystickBase.addEventListener("touchstart", (e) => {
+    joystickBase.addEventListener("pointerdown", (e) => {
+      if (joyPointerId !== null) return;
       e.preventDefault();
-      if (joyTouchId !== null) return;
-      const t = e.changedTouches[0];
-      joyTouchId = t.identifier;
+      joyPointerId = e.pointerId;
+      joystickBase.setPointerCapture?.(e.pointerId);
       const rect = joystickBase.getBoundingClientRect();
       joyOriginX = rect.left + rect.width / 2;
       joyOriginY = rect.top + rect.height / 2;
-      updateJoystick(t.clientX, t.clientY);
-    }, { passive: false });
+      updateJoystick(e.clientX, e.clientY);
+    });
 
-    joystickBase.addEventListener("touchmove", (e) => {
+    joystickBase.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== joyPointerId) return;
       e.preventDefault();
-      for (const t of e.changedTouches) {
-        if (t.identifier === joyTouchId) {
-          updateJoystick(t.clientX, t.clientY);
-          break;
-        }
-      }
-    }, { passive: false });
+      updateJoystick(e.clientX, e.clientY);
+    });
 
-    joystickBase.addEventListener("touchend", (e) => {
-      for (const t of e.changedTouches) {
-        if (t.identifier === joyTouchId) {
-          resetJoystick();
-          break;
-        }
-      }
-    }, { passive: false });
-    joystickBase.addEventListener("touchcancel", resetJoystick, { passive: false });
+    const releaseJoystick = (e) => {
+      if (e.pointerId !== joyPointerId) return;
+      joystickBase.releasePointerCapture?.(e.pointerId);
+      resetJoystick();
+    };
+    joystickBase.addEventListener("pointerup", releaseJoystick);
+    joystickBase.addEventListener("pointercancel", releaseJoystick);
 
-    // 手機右側視角滑動區（支援左右＋上下微調視角，鎖住視窗捲動）
-    let lookTouchId = null;
+    // 手機右側視角滑動區（Pointer Capture 鎖定）
+    let lookPointerId = null;
     let lookLastX = 0;
     let lookLastY = 0;
 
-    lookPad.addEventListener("touchstart", (e) => {
+    lookPad.addEventListener("pointerdown", (e) => {
+      if (lookPointerId !== null) return;
       e.preventDefault();
-      if (lookTouchId !== null) return;
-      const t = e.changedTouches[0];
-      lookTouchId = t.identifier;
-      lookLastX = t.clientX;
-      lookLastY = t.clientY;
-    }, { passive: false });
+      lookPointerId = e.pointerId;
+      lookPad.setPointerCapture?.(e.pointerId);
+      lookLastX = e.clientX;
+      lookLastY = e.clientY;
+    });
 
-    lookPad.addEventListener("touchmove", (e) => {
+    lookPad.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== lookPointerId) return;
       e.preventDefault();
-      for (const t of e.changedTouches) {
-        if (t.identifier === lookTouchId) {
-          const dx = t.clientX - lookLastX;
-          const dy = t.clientY - lookLastY;
-          yaw -= dx * 0.006;
-          pitch = Math.max(-0.55, Math.min(0.55, pitch - dy * 0.004));
-          lookLastX = t.clientX;
-          lookLastY = t.clientY;
-          break;
-        }
-      }
-    }, { passive: false });
+      const dx = e.clientX - lookLastX;
+      const dy = e.clientY - lookLastY;
+      yaw -= dx * 0.006;
+      pitch = Math.max(-0.55, Math.min(0.55, pitch - dy * 0.004));
+      lookLastX = e.clientX;
+      lookLastY = e.clientY;
+    });
 
-    const endLookTouch = (e) => {
-      for (const t of e.changedTouches) {
-        if (t.identifier === lookTouchId) {
-          lookTouchId = null;
-          break;
-        }
-      }
+    const releaseLook = (e) => {
+      if (e.pointerId !== lookPointerId) return;
+      lookPad.releasePointerCapture?.(e.pointerId);
+      lookPointerId = null;
     };
-    lookPad.addEventListener("touchend", endLookTouch, { passive: false });
-    lookPad.addEventListener("touchcancel", endLookTouch, { passive: false });
+    lookPad.addEventListener("pointerup", releaseLook);
+    lookPad.addEventListener("pointercancel", releaseLook);
 
     function startGame() {
       ensureAudioContext();
@@ -826,9 +840,11 @@
       overScreen.classList.add("hidden");
       mobileControls.classList.add("is-active");
       resetJoystick();
-      lookTouchId = null;
+      lookPointerId = null;
       if (rageAlert) rageAlert.classList.add("hidden");
+      camera.fov = BASE_FOV;
       camera.position.set(0, 1.8, 18);
+      camera.updateProjectionMatrix();
       yaw = 0; pitch = 0;
       nextbot.position.set(0, 2.0, -24);
       elapsed = 0;
@@ -848,7 +864,7 @@
       currentAudio = null;
       nearAudio = null;
       resetJoystick();
-      lookTouchId = null;
+      lookPointerId = null;
       mobileControls.classList.remove("is-active");
 
       if (elapsed > bestTime) {
@@ -878,6 +894,7 @@
     document.getElementById("start-btn").addEventListener("click", startGame);
     document.getElementById("restart-btn").addEventListener("click", startGame);
     window.addEventListener("resize", () => {
+      camera.fov = BASE_FOV;
       camera.aspect = wrap.clientWidth / wrap.clientHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(wrap.clientWidth, wrap.clientHeight);
