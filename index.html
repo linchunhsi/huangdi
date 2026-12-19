@@ -293,7 +293,6 @@
     const startScreen = document.getElementById("start-screen");
     const overScreen = document.getElementById("over-screen");
     const finalTimeTxt = document.getElementById("final-time");
-    const finalIdxTxt = document.getElementById("final-idx");
     const soundBtn = document.getElementById("sound-btn");
 
     let soundOn = true;
@@ -354,7 +353,7 @@
     function playRandomQuote() {
       quoteIdx = pickRandomIndex(AUDIO_LIST.length, lastPickedIdx);
       lastPickedIdx = quoteIdx;
-      idxTxt.textContent = String(quoteIdx + 1);
+      if (idxTxt) idxTxt.textContent = String(quoteIdx + 1);
 
       stopAudio(currentAudio);
       currentAudio = null;
@@ -399,7 +398,7 @@
     let startTime = 0;
     let elapsed = 0;
     let bestTime = Number(localStorage.getItem("huangdi_nextbot_best") || 0);
-    bestTxt.textContent = bestTime.toFixed(1);
+    if (bestTxt) bestTxt.textContent = bestTime.toFixed(1);
 
     let yaw = 0, pitch = 0, stillTime = 0, rageTimer = 0, shake = 0;
     const keys = {};
@@ -465,9 +464,9 @@
       requestAnimationFrame(animate);
     }
 
-   function gameOver() {
+    function gameOver() {
       running = false;
-      document.exitPointerLock?.();
+      try { document.exitPointerLock?.(); } catch (e) {}
       stopAudio(currentAudio);
       stopAudio(nearAudio);
       currentAudio = null;
@@ -476,10 +475,9 @@
       if (elapsed > bestTime) {
         bestTime = elapsed;
         localStorage.setItem("huangdi_nextbot_best", bestTime.toFixed(1));
-        bestTxt.textContent = bestTime.toFixed(1);
+        if (bestTxt) bestTxt.textContent = bestTime.toFixed(1);
       }
       if (finalTimeTxt) finalTimeTxt.textContent = elapsed.toFixed(1);
-      if (finalIdxTxt) finalIdxTxt.textContent = String(quoteIdx + 1);
       vignette.style.opacity = "0";
       renderer.render(scene, camera);
       overScreen.classList.remove("hidden");
@@ -511,7 +509,7 @@
       const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
       elapsed = (now - startTime) / 1000;
-      timeTxt.textContent = elapsed.toFixed(1);
+      if (timeTxt) timeTxt.textContent = elapsed.toFixed(1);
 
       if (fallbackTimer > 0) {
         fallbackTimer -= dt;
@@ -561,7 +559,7 @@
         playNearVoiceOnce();
       }
 
-      distTxt.textContent = dist.toFixed(1);
+      if (distTxt) distTxt.textContent = dist.toFixed(1);
       const danger = Math.max(0, Math.min(1, 1 - dist / 16));
       vignette.style.opacity = (danger * 0.85).toFixed(2);
       if (danger > 0.3) shake = Math.max(shake, danger * 0.07);
