@@ -206,7 +206,7 @@
     const AUDIO_EXT = ".m4a"; // 若全部是 mp3，改成 ".mp3"
     const HUANGDI_IMG_SRC = "assets/huangdi.jpg";
     const PILLAR_IMG_SRCS = [
-      "assets/duema.jpg",
+      "assets/pillar_1.jpg",
       "assets/pillar_2.jpg",
       "assets/pillar_3.jpg",
       "assets/pillar_4.jpg"
@@ -273,12 +273,25 @@
     const rockMat = new THREE.MeshLambertMaterial({ color: 0x7d7668 });
     const texLoader = new THREE.TextureLoader();
     const pillarMaterials = PILLAR_IMG_SRCS.map((src) => {
-      const tex = texLoader.load(src);
+      const tex = texLoader.load(
+        src,
+        undefined,
+        undefined,
+        () => console.warn("柱子貼圖載入失敗：", src)
+      );
       tex.colorSpace = THREE.SRGBColorSpace;
       const sideMat = new THREE.MeshLambertMaterial({ map: tex });
       // BoxGeometry 材質順序：+x(右), -x(左), +y(上), -y(下), +z(前), -z(後)
       return [sideMat, sideMat, rockMat, rockMat, sideMat, sideMat];
     });
+
+    function randRange(min, max) {
+      return min + Math.random() * (max - min);
+    }
+
+    function randInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
 
     let OBSTACLES = [];
     const obstacleMeshes = [];
@@ -292,21 +305,21 @@
       OBSTACLES = [];
     }
 
-    function rebuildObstacles(count = 8) {
+    function rebuildObstacles(count = randInt(6, 12)) {
       clearObstacles();
 
       const spawnPlayer = { x: 0, z: 18 };
       const spawnBot = { x: 0, z: -24 };
       let tries = 0;
 
-      while (OBSTACLES.length < count && tries < 300) {
+      while (OBSTACLES.length < count && tries < 600) {
         tries++;
-        const w = 5 + Math.floor(Math.random() * 5);
-        const h = 3.5 + Math.random() * 2.5;
-        const d = 5 + Math.floor(Math.random() * 5);
+        const w = randInt(4, 13);
+        const d = randInt(4, 13);
+        const h = Number(randRange(2.5, 11.5).toFixed(1));
         const limit = ARENA_HALF - 10;
-        const x = (Math.random() * 2 - 1) * limit;
-        const z = (Math.random() * 2 - 1) * limit;
+        const x = randRange(-limit, limit);
+        const z = randRange(-limit, limit);
 
         const box = {
           x, z, w, h, d,
@@ -314,12 +327,12 @@
           minZ: z - d / 2, maxZ: z + d / 2
         };
 
-        if (Math.hypot(x - spawnPlayer.x, z - spawnPlayer.z) < 11) continue;
-        if (Math.hypot(x - spawnBot.x, z - spawnBot.z) < 11) continue;
+        if (Math.hypot(x - spawnPlayer.x, z - spawnPlayer.z) < 12) continue;
+        if (Math.hypot(x - spawnBot.x, z - spawnBot.z) < 12) continue;
 
         const tooClose = OBSTACLES.some(b =>
-          Math.abs(x - b.x) < (w + b.w) / 2 + 6 &&
-          Math.abs(z - b.z) < (d + b.d) / 2 + 6
+          Math.abs(x - b.x) < (w + b.w) / 2 + 7 &&
+          Math.abs(z - b.z) < (d + b.d) / 2 + 7
         );
         if (tooClose) continue;
 
@@ -332,7 +345,7 @@
       }
     }
 
-    rebuildObstacles(8);
+    rebuildObstacles(randInt(6, 12));
 
     function resolveWallCollisions(pos, radius) {
       for (const b of OBSTACLES) {
@@ -569,7 +582,7 @@
       overAudio = null;
       nearAudio = null;
 
-      rebuildObstacles(8);
+      rebuildObstacles(randInt(6, 12));
 
       running = true;
       startScreen.classList.add("hidden");
