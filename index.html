@@ -231,9 +231,9 @@
     const scene = new THREE.Scene();
     const SKY_FOG = 0xa9b6c2;
     scene.background = new THREE.Color(SKY_FOG);
-    scene.fog = new THREE.FogExp2(SKY_FOG, 0.038);
+    scene.fog = new THREE.FogExp2(SKY_FOG, 0.022);
 
-    const camera = new THREE.PerspectiveCamera(76, wrap.clientWidth / wrap.clientHeight, 0.1, 140);
+    const camera = new THREE.PerspectiveCamera(76, wrap.clientWidth / wrap.clientHeight, 0.1, 220);
     camera.rotation.order = "YXZ";
 
     const renderer = new THREE.WebGLRenderer({ antialias: false });
@@ -260,9 +260,10 @@
     const sandTex = new THREE.CanvasTexture(sandCanvas);
     sandTex.wrapS = THREE.RepeatWrapping;
     sandTex.wrapT = THREE.RepeatWrapping;
-    sandTex.repeat.set(16, 16);
+    sandTex.repeat.set(30, 30);
 
-    const ARENA_HALF = 45;
+    // 場地半徑加大（原本 45 -> 85，總邊長 170m）
+    const ARENA_HALF = 85;
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(ARENA_HALF * 2, ARENA_HALF * 2),
       new THREE.MeshLambertMaterial({ map: sandTex })
@@ -305,14 +306,14 @@
       OBSTACLES = [];
     }
 
-    function rebuildObstacles(count = randInt(6, 12)) {
+    function rebuildObstacles(count = randInt(18, 30)) {
       clearObstacles();
 
       const spawnPlayer = { x: 0, z: 18 };
       const spawnBot = { x: 0, z: -24 };
       let tries = 0;
 
-      while (OBSTACLES.length < count && tries < 600) {
+      while (OBSTACLES.length < count && tries < 1400) {
         tries++;
         const w = randInt(4, 13);
         const d = randInt(4, 13);
@@ -345,7 +346,7 @@
       }
     }
 
-    rebuildObstacles(randInt(6, 12));
+    rebuildObstacles(randInt(18, 30));
 
     function resolveWallCollisions(pos, radius) {
       for (const b of OBSTACLES) {
@@ -414,6 +415,8 @@
 
     let soundOn = true;
     let audioCtx = null;
+    let quoteGain = null;
+    let nearGain = null;
     let currentAudio = null;
     let nearAudio = null;
     let overAudio = null;
@@ -424,6 +427,54 @@
     let lastGameoverIdx = -1;
     let fallbackTimer = 0;
     let nearCooldown = 0;
+
+    const SOUND_MIN_DIST = 3.5;
+    const SOUND_MAX_DIST = 68.0;
+
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return null;
+        audioCtx = new Ctx();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function computeDistanceAttenuation(dist) {
+      if (dist <= SOUND_MIN_DIST) return 1.0;
+      if (dist >= SOUND_MAX_DIST) return 0.0;
+      const t = 1 - (dist - SOUND_MIN_DIST) / (SOUND_MAX_DIST - SOUND_MIN_DIST);
+      // 平方衰減讓遠處降得更自然
+      return t * t;
+    }
+
+    function attachSpatialAudio(audio, kind) {
+      const ctx = ensureAudioContext();
+      if (!ctx) return null;
+      try {
+        const src = ctx.createMediaElementSource(audio);
+        const gain = ctx.createGain();
+        gain.gain.value = 0.0;
+        src.connect(gain);
+        gain.connect(ctx.destination);
+        if (kind === "quote") quoteGain = gain;
+        if (kind === "near") nearGain = gain;
+        return gain;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function updateSpatialVolumes(dist) {
+      if (!soundOn || !audioCtx) return;
+      const att = computeDistanceAttenuation(dist);
+      const now = audioCtx.currentTime;
+      if (quoteGain) quoteGain.gain.setTargetAtTime(att, now, 0.06);
+      if (nearGain) nearGain.gain.setTargetAtTime(Math.min(1, att * 1.15), now, 0.05);
+    }
 
     function stopAudio(audio) {
       if (!audio) return;
@@ -437,25 +488,31 @@
       soundOn = !soundOn;
       soundBtn.textContent = soundOn ? "🔊 音效：開" : "🔇 音效：關";
       if (!soundOn) {
+        if (quoteGain && audioCtx) quoteGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.03);
+        if (nearGain && audioCtx) nearGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.03);
         if (currentAudio) currentAudio.pause();
         if (nearAudio) nearAudio.pause();
         if (overAudio) overAudio.pause();
+      } else {
+        ensureAudioContext();
+        if (running && currentAudio) currentAudio.play().catch(() => {});
       }
     });
 
-    function playBeep(freq = 200, dur = 0.08) {
-      if (!soundOn) return;
+    function playBeep(freq = 200, dur = 0.08, vol = 0.04) {
+      if (!soundOn || vol <= 0.001) return;
       try {
-        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
         osc.type = "sawtooth";
         osc.frequency.value = freq;
-        gain.gain.value = 0.04;
+        gain.gain.value = Math.min(0.08, vol);
         osc.connect(gain);
-        gain.connect(audioCtx.destination);
+        gain.connect(ctx.destination);
         osc.start();
-        osc.stop(audioCtx.currentTime + dur);
+        osc.stop(ctx.currentTime + dur);
       } catch (e) {}
     }
 
@@ -496,8 +553,22 @@
         return;
       }
 
+      const initDist = Math.hypot(
+        camera.position.x - nextbot.position.x,
+        camera.position.z - nextbot.position.z
+      );
+      const initAtt = computeDistanceAttenuation(initDist);
+
       const audio = new Audio(AUDIO_LIST[quoteIdx]);
+      audio.crossOrigin = "anonymous";
       currentAudio = audio;
+      const gain = attachSpatialAudio(audio, "quote");
+      if (!gain) {
+        audio.volume = initAtt;
+      } else if (audioCtx) {
+        gain.gain.value = initAtt;
+      }
+
       let handledEnd = false;
       const advance = () => {
         if (handledEnd || !running) return;
@@ -507,24 +578,33 @@
 
       audio.addEventListener("ended", advance, { once: true });
       audio.addEventListener("error", () => {
-        playBeep(190 + (quoteIdx % 5) * 30, 0.09);
+        playBeep(190 + (quoteIdx % 5) * 30, 0.09, 0.04 * initAtt);
         fallbackTimer = 2.6;
       }, { once: true });
 
       audio.play().catch(() => {
-        playBeep(190 + (quoteIdx % 5) * 30, 0.09);
+        playBeep(190 + (quoteIdx % 5) * 30, 0.09, 0.04 * initAtt);
         fallbackTimer = 2.6;
       });
     }
 
-    function playNearVoiceOnce() {
+    function playNearVoiceOnce(dist) {
       if (!soundOn || nearCooldown > 0) return;
       nearCooldown = 5.0;
       const pickedIdx = pickRandomIndex(NEAR_VOICES.length, lastNearIdx);
       lastNearIdx = pickedIdx;
       stopAudio(nearAudio);
-      nearAudio = new Audio(NEAR_VOICES[pickedIdx]);
-      nearAudio.play().catch(() => {});
+      const audio = new Audio(NEAR_VOICES[pickedIdx]);
+      audio.crossOrigin = "anonymous";
+      nearAudio = audio;
+      const att = computeDistanceAttenuation(dist);
+      const gain = attachSpatialAudio(audio, "near");
+      if (!gain) {
+        audio.volume = Math.min(1, att * 1.15);
+      } else if (audioCtx) {
+        gain.gain.value = Math.min(1, att * 1.15);
+      }
+      audio.play().catch(() => {});
     }
 
     let running = false;
@@ -577,12 +657,13 @@
     });
 
     function startGame() {
+      ensureAudioContext();
       stopAudio(overAudio);
       stopAudio(nearAudio);
       overAudio = null;
       nearAudio = null;
 
-      rebuildObstacles(randInt(6, 12));
+      rebuildObstacles(randInt(18, 30));
 
       running = true;
       startScreen.classList.add("hidden");
@@ -626,9 +707,9 @@
       stopAudio(overAudio);
       if (soundOn) {
         overAudio = new Audio(pickedSrc);
-        overAudio.play().catch(() => playBeep(130, 0.22));
+        overAudio.play().catch(() => playBeep(130, 0.22, 0.06));
       } else {
-        playBeep(130, 0.22);
+        playBeep(130, 0.22, 0.06);
       }
     }
 
@@ -698,8 +779,10 @@
       resolveWallCollisions(nextbot.position, 1.4);
       nextbot.lookAt(camera.position.x, nextbot.position.y, camera.position.z);
 
+      updateSpatialVolumes(dist);
+
       if (dist < 8.0) {
-        playNearVoiceOnce();
+        playNearVoiceOnce(dist);
       }
 
       if (distTxt) distTxt.textContent = dist.toFixed(1);
