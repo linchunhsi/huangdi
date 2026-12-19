@@ -18,16 +18,25 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
       background: #8c9aa6;
       color: #fff;
       font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
     }
-    #scene-wrap { position: relative; width: 100%; height: 100%; }
+    #scene-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      overflow: hidden;
+    }
     canvas {
       display: block;
       width: 100% !important;
       height: 100% !important;
       filter: contrast(1.08) saturate(0.92);
+      touch-action: none;
     }
     #hud {
       position: absolute;
@@ -114,6 +123,65 @@
       from { transform: translateX(-50%) scale(1); }
       to { transform: translateX(-50%) scale(1.08); }
     }
+
+    /* 手機虛擬搖桿與視角區域（僅觸控裝置且遊戲中顯示） */
+    #mobile-controls {
+      position: absolute;
+      inset: 0;
+      z-index: 14;
+      pointer-events: none;
+      display: none;
+    }
+    @media (hover: none) and (pointer: coarse) {
+      #mobile-controls.is-active { display: block; }
+    }
+    #joystick-base {
+      position: absolute;
+      left: 24px;
+      bottom: 28px;
+      width: 124px;
+      height: 124px;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, 0.32);
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      pointer-events: auto;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #joystick-knob {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.65);
+      border: 2px solid rgba(255, 255, 255, 0.95);
+      box-shadow: 0 2px 10px rgba(0,0,0,0.45);
+      transform: translate(0px, 0px);
+      pointer-events: none;
+    }
+    #look-pad {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 52%;
+      pointer-events: auto;
+      touch-action: none;
+    }
+    .look-hint {
+      position: absolute;
+      right: 22px;
+      bottom: 34px;
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.65);
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      padding: 6px 10px;
+      border-radius: 6px;
+      pointer-events: none;
+    }
+
     .overlay {
       position: absolute;
       inset: 0;
@@ -180,12 +248,21 @@
       <button id="sound-btn">🔊 音效：開</button>
     </div>
 
+    <div id="mobile-controls">
+      <div id="joystick-base">
+        <div id="joystick-knob"></div>
+      </div>
+      <div id="look-pad">
+        <div class="look-hint">滑動這裡轉視角</div>
+      </div>
+    </div>
+
     <div id="start-screen" class="overlay">
       <h1>逃離黃帝 (Nextbot 版)</h1>
       <p>荒地大霧裡，戴口罩的黃帝正朝你貼地滑行過來。</p>
       <p style="font-size:14px; color:#ccc;">
         電腦：WASD / 方向鍵移動，點擊鎖定滑鼠轉向（或 Q/E 轉向）<br>
-        手機：左半邊拖曳移動、右半邊拖曳轉向<br>
+        手機：左下搖桿移動、右半邊滑動轉向<br>
         ⚠️ 站著不動超過 3 秒會加速！
       </p>
       <button class="btn" id="start-btn">開始逃跑</button>
@@ -268,7 +345,6 @@
     sandTex.wrapT = THREE.RepeatWrapping;
     sandTex.repeat.set(30, 30);
 
-    // 場地半徑加大（原本 45 -> 85，總邊長 170m）
     const ARENA_HALF = 85;
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(ARENA_HALF * 2, ARENA_HALF * 2),
@@ -288,7 +364,6 @@
       );
       tex.colorSpace = THREE.SRGBColorSpace;
       const sideMat = new THREE.MeshLambertMaterial({ map: tex });
-      // BoxGeometry 材質順序：+x(右), -x(左), +y(上), -y(下), +z(前), -z(後)
       return [sideMat, sideMat, rockMat, rockMat, sideMat, sideMat];
     });
 
@@ -418,6 +493,10 @@
     const overScreen = document.getElementById("over-screen");
     const finalTimeTxt = document.getElementById("final-time");
     const soundBtn = document.getElementById("sound-btn");
+    const mobileControls = document.getElementById("mobile-controls");
+    const joystickBase = document.getElementById("joystick-base");
+    const joystickKnob = document.getElementById("joystick-knob");
+    const lookPad = document.getElementById("look-pad");
 
     let soundOn = true;
     let audioCtx = null;
@@ -434,10 +513,10 @@
     let fallbackTimer = 0;
     let nearCooldown = 0;
 
-    const SOUND_MIN_DIST = 5.0;   // 5m 內維持最高音量
-    const SOUND_MAX_DIST = 48.0;  // 超過 48m 幾乎聽不見
-    const SOUND_NEAR_BOOST = 1.75; // 靠近時的放大倍率（可改 1.5 ~ 2.2）
-    const SOUND_ROLLOFF = 2.8;    // 越大離遠掉得越快
+    const SOUND_MIN_DIST = 5.0;
+    const SOUND_MAX_DIST = 48.0;
+    const SOUND_NEAR_BOOST = 1.75;
+    const SOUND_ROLLOFF = 2.8;
 
     function computeDistanceAttenuation(dist) {
       if (dist <= SOUND_MIN_DIST) return SOUND_NEAR_BOOST;
@@ -636,32 +715,102 @@
       pitch = Math.max(-0.55, Math.min(0.55, pitch - e.movementY * 0.002));
     });
 
-    let moveTouch = null, lookTouch = null;
-    renderer.domElement.addEventListener("touchstart", (e) => {
-      for (const t of e.changedTouches) {
-        if (t.clientX < window.innerWidth * 0.5 && !moveTouch) moveTouch = { id: t.identifier, x: t.clientX, y: t.clientY };
-        else if (!lookTouch) lookTouch = { id: t.identifier, x: t.clientX, y: t.clientY };
+    // 手機虛擬搖桿邏輯（防止觸發視窗捲動）
+    let joyTouchId = null;
+    let joyOriginX = 0;
+    let joyOriginY = 0;
+    const JOY_MAX_RADIUS = 38;
+
+    function resetJoystick() {
+      joyTouchId = null;
+      keys._tx = 0;
+      keys._ty = 0;
+      joystickKnob.style.transform = "translate(0px, 0px)";
+    }
+
+    function updateJoystick(clientX, clientY) {
+      let dx = clientX - joyOriginX;
+      let dy = clientY - joyOriginY;
+      const dist = Math.hypot(dx, dy);
+      if (dist > JOY_MAX_RADIUS) {
+        dx = (dx / dist) * JOY_MAX_RADIUS;
+        dy = (dy / dist) * JOY_MAX_RADIUS;
       }
-    }, { passive: true });
-    renderer.domElement.addEventListener("touchmove", (e) => {
+      joystickKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+      keys._tx = dx / JOY_MAX_RADIUS;
+      keys._ty = dy / JOY_MAX_RADIUS;
+    }
+
+    joystickBase.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      if (joyTouchId !== null) return;
+      const t = e.changedTouches[0];
+      joyTouchId = t.identifier;
+      const rect = joystickBase.getBoundingClientRect();
+      joyOriginX = rect.left + rect.width / 2;
+      joyOriginY = rect.top + rect.height / 2;
+      updateJoystick(t.clientX, t.clientY);
+    }, { passive: false });
+
+    joystickBase.addEventListener("touchmove", (e) => {
+      e.preventDefault();
       for (const t of e.changedTouches) {
-        if (moveTouch && t.identifier === moveTouch.id) {
-          keys._tx = Math.max(-1, Math.min(1, (t.clientX - moveTouch.x) / 50));
-          keys._ty = Math.max(-1, Math.min(1, (t.clientY - moveTouch.y) / 50));
+        if (t.identifier === joyTouchId) {
+          updateJoystick(t.clientX, t.clientY);
+          break;
         }
-        if (lookTouch && t.identifier === lookTouch.id) {
-          yaw -= (t.clientX - lookTouch.x) * 0.006;
-          lookTouch.x = t.clientX;
-          lookTouch.y = t.clientY;
+      }
+    }, { passive: false });
+
+    joystickBase.addEventListener("touchend", (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyTouchId) {
+          resetJoystick();
+          break;
         }
       }
-    }, { passive: true });
-    renderer.domElement.addEventListener("touchend", (e) => {
+    }, { passive: false });
+    joystickBase.addEventListener("touchcancel", resetJoystick, { passive: false });
+
+    // 手機右側視角滑動區（支援左右＋上下微調視角，鎖住視窗捲動）
+    let lookTouchId = null;
+    let lookLastX = 0;
+    let lookLastY = 0;
+
+    lookPad.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      if (lookTouchId !== null) return;
+      const t = e.changedTouches[0];
+      lookTouchId = t.identifier;
+      lookLastX = t.clientX;
+      lookLastY = t.clientY;
+    }, { passive: false });
+
+    lookPad.addEventListener("touchmove", (e) => {
+      e.preventDefault();
       for (const t of e.changedTouches) {
-        if (moveTouch && t.identifier === moveTouch.id) { moveTouch = null; keys._tx = 0; keys._ty = 0; }
-        if (lookTouch && t.identifier === lookTouch.id) lookTouch = null;
+        if (t.identifier === lookTouchId) {
+          const dx = t.clientX - lookLastX;
+          const dy = t.clientY - lookLastY;
+          yaw -= dx * 0.006;
+          pitch = Math.max(-0.55, Math.min(0.55, pitch - dy * 0.004));
+          lookLastX = t.clientX;
+          lookLastY = t.clientY;
+          break;
+        }
       }
-    });
+    }, { passive: false });
+
+    const endLookTouch = (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === lookTouchId) {
+          lookTouchId = null;
+          break;
+        }
+      }
+    };
+    lookPad.addEventListener("touchend", endLookTouch, { passive: false });
+    lookPad.addEventListener("touchcancel", endLookTouch, { passive: false });
 
     function startGame() {
       ensureAudioContext();
@@ -675,6 +824,9 @@
       running = true;
       startScreen.classList.add("hidden");
       overScreen.classList.add("hidden");
+      mobileControls.classList.add("is-active");
+      resetJoystick();
+      lookTouchId = null;
       if (rageAlert) rageAlert.classList.add("hidden");
       camera.position.set(0, 1.8, 18);
       yaw = 0; pitch = 0;
@@ -695,6 +847,9 @@
       stopAudio(nearAudio);
       currentAudio = null;
       nearAudio = null;
+      resetJoystick();
+      lookTouchId = null;
+      mobileControls.classList.remove("is-active");
 
       if (elapsed > bestTime) {
         bestTime = elapsed;
