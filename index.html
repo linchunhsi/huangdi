@@ -475,10 +475,11 @@
     }
 
     const faceCanvas = document.createElement("canvas");
-    faceCanvas.width = 256;
+    faceCanvas.width = 384;
     faceCanvas.height = 256;
     const faceCtx = faceCanvas.getContext("2d");
     const faceTex = new THREE.CanvasTexture(faceCanvas);
+    faceTex.colorSpace = THREE.SRGBColorSpace;
     faceTex.magFilter = THREE.NearestFilter;
     faceTex.minFilter = THREE.NearestFilter;
 
@@ -490,12 +491,13 @@
     };
     faceImg.src = HUANGDI_IMG_SRC;
 
-    const BOT_SIZE = 6.2;
+    const BOT_WIDTH = 9.0;
+    const BOT_HEIGHT = 6.2;
     const nextbot = new THREE.Mesh(
-      new THREE.PlaneGeometry(BOT_SIZE, BOT_SIZE),
+      new THREE.PlaneGeometry(BOT_WIDTH, BOT_HEIGHT),
       new THREE.MeshBasicMaterial({ map: faceTex, side: THREE.DoubleSide })
     );
-    nextbot.position.set(0, BOT_SIZE / 2, -24);
+    nextbot.position.set(0, BOT_HEIGHT / 2, -24);
     scene.add(nextbot);
 
     const timeTxt = document.getElementById("time-txt");
@@ -869,7 +871,7 @@
       camera.position.set(0, 1.8, 18);
       camera.updateProjectionMatrix();
       yaw = 0; pitch = 0;
-      nextbot.position.set(0, BOT_SIZE / 2, -24);
+      nextbot.position.set(0, BOT_HEIGHT / 2, -24);
       elapsed = 0;
       startTime = performance.now();
       stillTime = 0; rageTimer = 0; shake = 0; fallbackTimer = 0; nearCooldown = 0;
