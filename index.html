@@ -490,11 +490,12 @@
     };
     faceImg.src = HUANGDI_IMG_SRC;
 
+    const BOT_SIZE = 6.2;
     const nextbot = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.8, 3.8),
+      new THREE.PlaneGeometry(BOT_SIZE, BOT_SIZE),
       new THREE.MeshBasicMaterial({ map: faceTex, side: THREE.DoubleSide })
     );
-    nextbot.position.set(0, 2.0, -24);
+    nextbot.position.set(0, BOT_SIZE / 2, -24);
     scene.add(nextbot);
 
     const timeTxt = document.getElementById("time-txt");
@@ -526,6 +527,27 @@
     let lastGameoverIdx = -1;
     let fallbackTimer = 0;
     let nearCooldown = 0;
+
+    // 預先建立 gameover 音效物件，方便手機解鎖
+    const overAudioPool = GAMEOVER_VOICES.map((src) => {
+      const a = new Audio(src);
+      a.preload = "auto";
+      a.playsInline = true;
+      return a;
+    });
+
+    function unlockOverAudios() {
+      overAudioPool.forEach((a) => {
+        a.muted = true;
+        a.play().then(() => {
+          a.pause();
+          a.currentTime = 0;
+          a.muted = false;
+        }).catch(() => {
+          a.muted = false;
+        });
+      });
+    }
 
     const SOUND_MIN_DIST = 5.0;
     const SOUND_MAX_DIST = 48.0;
@@ -828,6 +850,7 @@
 
     function startGame() {
       ensureAudioContext();
+      unlockOverAudios();
       stopAudio(overAudio);
       stopAudio(nearAudio);
       overAudio = null;
@@ -846,7 +869,7 @@
       camera.position.set(0, 1.8, 18);
       camera.updateProjectionMatrix();
       yaw = 0; pitch = 0;
-      nextbot.position.set(0, 2.0, -24);
+      nextbot.position.set(0, BOT_SIZE / 2, -24);
       elapsed = 0;
       startTime = performance.now();
       stillTime = 0; rageTimer = 0; shake = 0; fallbackTimer = 0; nearCooldown = 0;
@@ -878,13 +901,14 @@
       renderer.render(scene, camera);
       overScreen.classList.remove("hidden");
 
-      const pickedIdx = pickRandomIndex(GAMEOVER_VOICES.length, lastGameoverIdx);
+      const pickedIdx = pickRandomIndex(overAudioPool.length, lastGameoverIdx);
       lastGameoverIdx = pickedIdx;
-      const pickedSrc = GAMEOVER_VOICES[pickedIdx];
 
       stopAudio(overAudio);
       if (soundOn) {
-        overAudio = new Audio(pickedSrc);
+        overAudio = overAudioPool[pickedIdx];
+        overAudio.currentTime = 0;
+        overAudio.volume = 1.0;
         overAudio.play().catch(() => playBeep(130, 0.22, 0.06));
       } else {
         playBeep(130, 0.22, 0.06);
@@ -974,7 +998,7 @@
       camera.rotation.x = pitch + (Math.random() - 0.5) * shake;
       camera.rotation.z = (Math.random() - 0.5) * shake * 0.8;
 
-      if (dist < 2.2) {
+      if (dist < 3.0) {
         gameOver();
         return;
       }
