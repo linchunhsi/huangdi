@@ -81,19 +81,28 @@
       top: 64px;
       left: 50%;
       transform: translateX(-50%);
-      padding: 8px 18px;
+      padding: 10px 20px;
       border-radius: 8px;
       background: rgba(200, 0, 0, 0.85);
       border: 2px solid #fff;
       color: #fff;
-      font-size: clamp(18px, 4vw, 24px);
-      font-weight: 900;
-      letter-spacing: 1px;
+      text-align: center;
+      line-height: 1.3;
       text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
       pointer-events: none;
       z-index: 12;
-      white-space: nowrap;
       animation: ragePulse 0.35s infinite alternate;
+    }
+    .rage-sub {
+      font-size: clamp(14px, 3vw, 18px);
+      font-weight: 700;
+      opacity: 0.95;
+    }
+    .rage-main {
+      font-size: clamp(24px, 5.5vw, 38px);
+      font-weight: 900;
+      letter-spacing: 2px;
+      margin-top: 2px;
     }
     @keyframes ragePulse {
       from { transform: translateX(-50%) scale(1); }
@@ -153,7 +162,10 @@
   <div id="scene-wrap">
     <div id="danger-vignette"></div>
     <div id="crosshair"></div>
-    <div id="rage-alert" class="hidden">⚠️ 因為你站在原地不動<br>黃帝生氣了！他變快了！</div>
+    <div id="rage-alert" class="hidden">
+      <div class="rage-sub">⚠️ 因為你站在原地挑釁</div>
+      <div class="rage-main">黃帝生氣了！他變快了！</div>
+    </div>
     <div id="hud">
       <div class="badge">生存：<span id="time-txt">0.0</span>s</div>
       <div class="badge">距離：<span id="dist-txt">--</span>m</div>
@@ -193,6 +205,12 @@
     const SOUND_BASE = "assets/sounds";
     const AUDIO_EXT = ".m4a"; // 若全部是 mp3，改成 ".mp3"
     const HUANGDI_IMG_SRC = "assets/huangdi.jpg";
+    const PILLAR_IMG_SRCS = [
+      "assets/duema.jpg",
+      "assets/pillar_2.jpg",
+      "assets/pillar_3.jpg",
+      "assets/pillar_4.jpg"
+    ];
     const NEAR_VOICES = [
       `${SOUND_BASE}/huh${AUDIO_EXT}`,
       `${SOUND_BASE}/what${AUDIO_EXT}`
@@ -253,18 +271,68 @@
     scene.add(floor);
 
     const rockMat = new THREE.MeshLambertMaterial({ color: 0x7d7668 });
-    const OBSTACLES = [
-      [-18, -22, 6, 4, 5], [22, -16, 7, 3, 6], [-24, 14, 5, 5, 5],
-      [18, 24, 8, 4, 4], [0, -32, 10, 6, 5], [-30, -4, 6, 4, 8]
-    ].map(([x, z, w, h, d]) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), rockMat);
-      m.position.set(x, h / 2, z);
-      scene.add(m);
-      return {
-        minX: x - w / 2, maxX: x + w / 2,
-        minZ: z - d / 2, maxZ: z + d / 2
-      };
+    const texLoader = new THREE.TextureLoader();
+    const pillarMaterials = PILLAR_IMG_SRCS.map((src) => {
+      const tex = texLoader.load(src);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const sideMat = new THREE.MeshLambertMaterial({ map: tex });
+      // BoxGeometry 材質順序：+x(右), -x(左), +y(上), -y(下), +z(前), -z(後)
+      return [sideMat, sideMat, rockMat, rockMat, sideMat, sideMat];
     });
+
+    let OBSTACLES = [];
+    const obstacleMeshes = [];
+
+    function clearObstacles() {
+      for (const m of obstacleMeshes) {
+        scene.remove(m);
+        m.geometry.dispose();
+      }
+      obstacleMeshes.length = 0;
+      OBSTACLES = [];
+    }
+
+    function rebuildObstacles(count = 8) {
+      clearObstacles();
+
+      const spawnPlayer = { x: 0, z: 18 };
+      const spawnBot = { x: 0, z: -24 };
+      let tries = 0;
+
+      while (OBSTACLES.length < count && tries < 300) {
+        tries++;
+        const w = 5 + Math.floor(Math.random() * 5);
+        const h = 3.5 + Math.random() * 2.5;
+        const d = 5 + Math.floor(Math.random() * 5);
+        const limit = ARENA_HALF - 10;
+        const x = (Math.random() * 2 - 1) * limit;
+        const z = (Math.random() * 2 - 1) * limit;
+
+        const box = {
+          x, z, w, h, d,
+          minX: x - w / 2, maxX: x + w / 2,
+          minZ: z - d / 2, maxZ: z + d / 2
+        };
+
+        if (Math.hypot(x - spawnPlayer.x, z - spawnPlayer.z) < 11) continue;
+        if (Math.hypot(x - spawnBot.x, z - spawnBot.z) < 11) continue;
+
+        const tooClose = OBSTACLES.some(b =>
+          Math.abs(x - b.x) < (w + b.w) / 2 + 6 &&
+          Math.abs(z - b.z) < (d + b.d) / 2 + 6
+        );
+        if (tooClose) continue;
+
+        const mats = pillarMaterials[Math.floor(Math.random() * pillarMaterials.length)];
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats);
+        m.position.set(x, h / 2, z);
+        scene.add(m);
+        obstacleMeshes.push(m);
+        OBSTACLES.push(box);
+      }
+    }
+
+    rebuildObstacles(8);
 
     function resolveWallCollisions(pos, radius) {
       for (const b of OBSTACLES) {
@@ -500,6 +568,8 @@
       stopAudio(nearAudio);
       overAudio = null;
       nearAudio = null;
+
+      rebuildObstacles(8);
 
       running = true;
       startScreen.classList.add("hidden");
