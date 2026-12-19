@@ -432,13 +432,14 @@
     const SOUND_MAX_DIST = 48.0;  // 超過 48m 幾乎聽不見
     const SOUND_NEAR_BOOST = 1.75; // 靠近時的放大倍率（可改 1.5 ~ 2.2）
     const SOUND_ROLLOFF = 2.8;    // 越大離遠掉得越快
-    function computeDistanceAttenuation(dist) 
-    {
+
+    function computeDistanceAttenuation(dist) {
       if (dist <= SOUND_MIN_DIST) return SOUND_NEAR_BOOST;
       if (dist >= SOUND_MAX_DIST) return 0.0;
       const t = 1 - (dist - SOUND_MIN_DIST) / (SOUND_MAX_DIST - SOUND_MIN_DIST);
-      return Math.pow(t, SOUND_ROLLOFF) * SOUND_NEAR_BOOST;}
-    
+      return Math.pow(t, SOUND_ROLLOFF) * SOUND_NEAR_BOOST;
+    }
+
     function ensureAudioContext() {
       if (!audioCtx) {
         const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -449,14 +450,6 @@
         audioCtx.resume().catch(() => {});
       }
       return audioCtx;
-    }
-
-    function computeDistanceAttenuation(dist) {
-      if (dist <= SOUND_MIN_DIST) return 1.0;
-      if (dist >= SOUND_MAX_DIST) return 0.0;
-      const t = 1 - (dist - SOUND_MIN_DIST) / (SOUND_MAX_DIST - SOUND_MIN_DIST);
-      // 平方衰減讓遠處降得更自然
-      return t * t;
     }
 
     function attachSpatialAudio(audio, kind) {
@@ -476,7 +469,7 @@
       }
     }
 
-function updateSpatialVolumes(dist) {
+    function updateSpatialVolumes(dist) {
       if (!soundOn || !audioCtx) return;
       const att = computeDistanceAttenuation(dist);
       const now = audioCtx.currentTime;
@@ -572,7 +565,7 @@ function updateSpatialVolumes(dist) {
       currentAudio = audio;
       const gain = attachSpatialAudio(audio, "quote");
       if (!gain) {
-        audio.volume = initAtt;
+        audio.volume = Math.min(1, initAtt);
       } else if (audioCtx) {
         gain.gain.value = initAtt;
       }
@@ -586,12 +579,12 @@ function updateSpatialVolumes(dist) {
 
       audio.addEventListener("ended", advance, { once: true });
       audio.addEventListener("error", () => {
-        playBeep(190 + (quoteIdx % 5) * 30, 0.09, 0.04 * initAtt);
+        playBeep(190 + (quoteIdx % 5) * 30, 0.09, 0.04 * Math.min(1, initAtt));
         fallbackTimer = 2.6;
       }, { once: true });
 
       audio.play().catch(() => {
-        playBeep(190 + (quoteIdx % 5) * 30, 0.09, 0.04 * initAtt);
+        playBeep(190 + (quoteIdx % 5) * 30, 0.09, 0.04 * Math.min(1, initAtt));
         fallbackTimer = 2.6;
       });
     }
@@ -610,7 +603,7 @@ function updateSpatialVolumes(dist) {
       if (!gain) {
         audio.volume = Math.min(1, att * 1.15);
       } else if (audioCtx) {
-        gain.gain.value = Math.min(1, att * 1.15);
+        gain.gain.value = Math.min(2.2, att * 1.25);
       }
       audio.play().catch(() => {});
     }
