@@ -76,29 +76,6 @@
       pointer-events: none;
       z-index: 8;
     }
-    #quote-banner {
-      position: absolute;
-      bottom: 18px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: rgba(0, 0, 0, 0.78);
-      border: 2px solid #ff3b30;
-      color: #fff;
-      padding: 10px 18px;
-      border-radius: 6px;
-      font-size: 17px;
-      line-height: 1.4;
-      font-weight: bold;
-      max-width: 92%;
-      text-align: center;
-      pointer-events: none;
-      z-index: 10;
-    }
-    #quote-banner.rage {
-      background: rgba(255, 214, 10, 0.95);
-      border-color: #111;
-      color: #111;
-    }
     .overlay {
       position: absolute;
       inset: 0;
@@ -145,11 +122,10 @@
     <div id="hud">
       <div class="badge">生存：<span id="time-txt">0.0</span>s</div>
       <div class="badge">距離：<span id="dist-txt">--</span>m</div>
-      <div class="badge">台詞：<span id="idx-txt">1</span>/19</div>
+      <div class="badge">金句：<span id="idx-txt">1</span>/20</div>
       <div class="badge">最佳：<span id="best-txt">0.0</span>s</div>
       <button id="sound-btn">🔊 音效：開</button>
     </div>
-    <div id="quote-banner" class="hidden"></div>
 
     <div id="start-screen" class="overlay">
       <h1>逃離黃帝 (Nextbot 版)</h1>
@@ -164,9 +140,6 @@
 
     <div id="over-screen" class="overlay hidden">
       <h1>你被糊臉了！</h1>
-      <p style="font-size:20px; font-weight:bold; color:#ffd60a; margin:12px 0;">
-        「不要哭，我們男生不要那麼輕易的落淚。」
-      </p>
       <p>撐了 <strong id="final-time">0.0</strong> 秒，最後聽到第 <strong id="final-idx">1</strong> 句。</p>
       <button class="btn" id="restart-btn">再跑一次</button>
     </div>
@@ -182,31 +155,24 @@
   <script type="module">
     import * as THREE from "three";
 
-    // 19 句隨機抽播（q01.mp3 ~ q19.mp3）
-    const QUOTES = [
-      "你要幹嘛啦",
-      "你可以不要一直打電話騷擾我嗎",
-      "那打電話來，一直打電話來，反覆騷擾是什麼意思？",
-      "打第一通接起來你不講話，啊你現在是要怎樣？",
-      "一直打一直打一直打，別人都不用休息嗎？是嗎？",
-      "可以不要再撥打電話來騷擾我了嗎？",
-      "你們傳訊息我 OK，但是不要打電話來騷擾，而且打很多次。",
-      "啊我剛剛接起來你又不講話，擺明就是來鬧的，對嗎？對嗎？",
-      "不講話是不是？你不講話是不是啊？",
-      "我在問你問題，然後不會講話？",
-      "你再給我不講話一句試試看！好聲好氣跟你講，他媽你給我不講話是怎樣？",
-      "你爸媽電話給我，不要逼我去查，電話給我，電話給我，我講第三次。",
-      "給了是不是？第一，我說要離開臺灣，你一定沒有把我的影片看完，麻煩去看完；第二，單挑小青我沒有義務，訂閱數三十幾萬打得完嗎？",
-      "對，打不完你也知道，重點是剛我有沒有接你電話了？有沒有？",
-      "打來你有沒有講話？",
-      "為什麼不講話？為什麼不講話？為什麼不講話？不要讓我生氣。",
-      "你打電話過去不講話，你以為我沒在聽？你打給你媽會不會說喂媽媽？什麼心態？我問你什麼心態？",
-      "你什麼心態？不要讓我問太多次，警告你不要他媽讓我問太多次喔！",
-      "我有義務跟你們單挑嗎？有嗎？有沒有？我在跟你講話！"
+    const SOUND_BASE = "assets/sounds";
+    const AUDIO_EXT = ".m4a"; // 若全部是 mp3，改成 ".mp3"
+    const HUANGDI_IMG_SRC = "assets/huangdi.jpg";
+    const NEAR_VOICES = [
+      `${SOUND_BASE}/huh${AUDIO_EXT}`,
+      `${SOUND_BASE}/what${AUDIO_EXT}`
+    ];
+    const GAMEOVER_VOICES = [
+      `${SOUND_BASE}/gameover_1${AUDIO_EXT}`,
+      `${SOUND_BASE}/gameover_2${AUDIO_EXT}`,
+      `${SOUND_BASE}/gameover_3${AUDIO_EXT}`
     ];
 
-    const AUDIO_LIST = QUOTES.map((_, i) => `sounds/q${String(i + 1).padStart(2, "0")}.mp3`);
-    const HUANGDI_IMG_SRC = "assets/huangdi.jpg";
+    const QUOTE_COUNT = 20;
+    const AUDIO_LIST = Array.from(
+      { length: QUOTE_COUNT },
+      (_, i) => `${SOUND_BASE}/q${String(i + 1).padStart(2, "0")}${AUDIO_EXT}`
+    );
 
     const wrap = document.getElementById("scene-wrap");
     const scene = new THREE.Scene();
@@ -272,9 +238,9 @@
     const faceImg = new Image();
     faceImg.crossOrigin = "anonymous";
     faceImg.onload = () => {
-  faceCtx.drawImage(faceImg, 0, 0, faceCanvas.width, faceCanvas.height);
-  faceTex.needsUpdate = true;
-};
+      faceCtx.drawImage(faceImg, 0, 0, faceCanvas.width, faceCanvas.height);
+      faceTex.needsUpdate = true;
+    };
     faceImg.src = HUANGDI_IMG_SRC;
 
     const nextbot = new THREE.Mesh(
@@ -288,7 +254,6 @@
     const distTxt = document.getElementById("dist-txt");
     const idxTxt = document.getElementById("idx-txt");
     const bestTxt = document.getElementById("best-txt");
-    const quoteBanner = document.getElementById("quote-banner");
     const vignette = document.getElementById("danger-vignette");
     const startScreen = document.getElementById("start-screen");
     const overScreen = document.getElementById("over-screen");
@@ -299,14 +264,31 @@
     let soundOn = true;
     let audioCtx = null;
     let currentAudio = null;
+    let nearAudio = null;
+    let overAudio = null;
     let quoteIdx = 0;
     let lastPickedIdx = -1;
+    let lastNearIdx = -1;
+    let lastGameoverIdx = -1;
     let fallbackTimer = 0;
+    let nearCooldown = 0;
+
+    function stopAudio(audio) {
+      if (!audio) return;
+      audio.onended = null;
+      audio.onerror = null;
+      audio.pause();
+      audio.currentTime = 0;
+    }
 
     soundBtn.addEventListener("click", () => {
       soundOn = !soundOn;
       soundBtn.textContent = soundOn ? "🔊 音效：開" : "🔇 音效：關";
-      if (!soundOn && currentAudio) currentAudio.pause();
+      if (!soundOn) {
+        if (currentAudio) currentAudio.pause();
+        if (nearAudio) nearAudio.pause();
+        if (overAudio) overAudio.pause();
+      }
     });
 
     function playBeep(freq = 200, dur = 0.08) {
@@ -325,28 +307,22 @@
       } catch (e) {}
     }
 
-    function pickRandomIndex() {
+    function pickRandomIndex(length, lastIdx) {
+      if (length <= 1) return 0;
       const candidates = [];
-      for (let i = 0; i < QUOTES.length; i++) {
-        if (i !== lastPickedIdx) candidates.push(i);
+      for (let i = 0; i < length; i++) {
+        if (i !== lastIdx) candidates.push(i);
       }
-      const chosen = candidates[Math.floor(Math.random() * candidates.length)];
-      lastPickedIdx = chosen;
-      return chosen;
+      return candidates[Math.floor(Math.random() * candidates.length)];
     }
 
     function playRandomQuote() {
-      quoteIdx = pickRandomIndex();
+      quoteIdx = pickRandomIndex(AUDIO_LIST.length, lastPickedIdx);
+      lastPickedIdx = quoteIdx;
       idxTxt.textContent = String(quoteIdx + 1);
-      quoteBanner.textContent = `黃帝（${quoteIdx + 1}/19）：「${QUOTES[quoteIdx]}」`;
-      quoteBanner.classList.remove("hidden");
-      quoteBanner.classList.toggle("rage", quoteIdx >= 11);
 
-      if (currentAudio) {
-        currentAudio.onended = null;
-        currentAudio.onerror = null;
-        currentAudio.pause();
-      }
+      stopAudio(currentAudio);
+      currentAudio = null;
 
       if (!soundOn) {
         fallbackTimer = 2.6;
@@ -372,6 +348,16 @@
         playBeep(190 + (quoteIdx % 5) * 30, 0.09);
         fallbackTimer = 2.6;
       });
+    }
+
+    function playNearVoiceOnce() {
+      if (!soundOn || nearCooldown > 0) return;
+      nearCooldown = 5.0;
+      const pickedIdx = pickRandomIndex(NEAR_VOICES.length, lastNearIdx);
+      lastNearIdx = pickedIdx;
+      stopAudio(nearAudio);
+      nearAudio = new Audio(NEAR_VOICES[pickedIdx]);
+      nearAudio.play().catch(() => {});
     }
 
     let running = false;
@@ -424,6 +410,11 @@
     });
 
     function startGame() {
+      stopAudio(overAudio);
+      stopAudio(nearAudio);
+      overAudio = null;
+      nearAudio = null;
+
       running = true;
       startScreen.classList.add("hidden");
       overScreen.classList.add("hidden");
@@ -432,7 +423,7 @@
       nextbot.position.set(0, 2.0, -24);
       elapsed = 0;
       startTime = performance.now();
-      stillTime = 0; rageTimer = 0; shake = 0; fallbackTimer = 0;
+      stillTime = 0; rageTimer = 0; shake = 0; fallbackTimer = 0; nearCooldown = 0;
       lastPickedIdx = -1;
       playRandomQuote();
       lastTime = performance.now();
@@ -442,7 +433,11 @@
     function gameOver() {
       running = false;
       document.exitPointerLock?.();
-      if (currentAudio) currentAudio.pause();
+      stopAudio(currentAudio);
+      stopAudio(nearAudio);
+      currentAudio = null;
+      nearAudio = null;
+
       if (elapsed > bestTime) {
         bestTime = elapsed;
         localStorage.setItem("huangdi_nextbot_best", bestTime.toFixed(1));
@@ -450,10 +445,20 @@
       }
       finalTimeTxt.textContent = elapsed.toFixed(1);
       finalIdxTxt.textContent = String(quoteIdx + 1);
-      quoteBanner.classList.add("hidden");
       vignette.style.opacity = "0";
       overScreen.classList.remove("hidden");
-      playBeep(130, 0.22);
+
+      const pickedIdx = pickRandomIndex(GAMEOVER_VOICES.length, lastGameoverIdx);
+      lastGameoverIdx = pickedIdx;
+      const pickedSrc = GAMEOVER_VOICES[pickedIdx];
+
+      stopAudio(overAudio);
+      if (soundOn) {
+        overAudio = new Audio(pickedSrc);
+        overAudio.play().catch(() => playBeep(130, 0.22));
+      } else {
+        playBeep(130, 0.22);
+      }
     }
 
     document.getElementById("start-btn").addEventListener("click", startGame);
@@ -475,6 +480,9 @@
       if (fallbackTimer > 0) {
         fallbackTimer -= dt;
         if (fallbackTimer <= 0) playRandomQuote();
+      }
+      if (nearCooldown > 0) {
+        nearCooldown = Math.max(0, nearCooldown - dt);
       }
 
       if (keys["q"]) yaw += 2.2 * dt;
@@ -512,6 +520,10 @@
       nextbot.position.x += (dx / dist) * botSpeed * dt;
       nextbot.position.z += (dz / dist) * botSpeed * dt;
       nextbot.lookAt(camera.position.x, nextbot.position.y, camera.position.z);
+
+      if (dist < 8.0) {
+        playNearVoiceOnce();
+      }
 
       distTxt.textContent = dist.toFixed(1);
       const danger = Math.max(0, Math.min(1, 1 - dist / 16));
