@@ -217,15 +217,50 @@
     floor.rotation.x = -Math.PI / 2;
     scene.add(floor);
 
-    const rockMat = new THREE.MeshLambertMaterial({ color: 0x7d7668 });
-    [
+const rockMat = new THREE.MeshLambertMaterial({ color: 0x7d7668 });
+    const OBSTACLES = [
       [-18, -22, 6, 4, 5], [22, -16, 7, 3, 6], [-24, 14, 5, 5, 5],
       [18, 24, 8, 4, 4], [0, -32, 10, 6, 5], [-30, -4, 6, 4, 8]
-    ].forEach(([x, z, w, h, d]) => {
+    ].map(([x, z, w, h, d]) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), rockMat);
       m.position.set(x, h / 2, z);
       scene.add(m);
+      return {
+        minX: x - w / 2, maxX: x + w / 2,
+        minZ: z - d / 2, maxZ: z + d / 2
+      };
     });
+
+    function resolveWallCollisions(pos, radius) {
+      for (const b of OBSTACLES) {
+        const closestX = Math.max(b.minX, Math.min(pos.x, b.maxX));
+        const closestZ = Math.max(b.minZ, Math.min(pos.z, b.maxZ));
+        const dx = pos.x - closestX;
+        const dz = pos.z - closestZ;
+        const distSq = dx * dx + dz * dz;
+
+        if (distSq < radius * radius) {
+          const dist = Math.sqrt(distSq);
+          if (dist > 0.0001) {
+            const push = radius - dist;
+            pos.x += (dx / dist) * push;
+            pos.z += (dz / dist) * push;
+          } else {
+            const left = Math.abs(pos.x - b.minX);
+            const right = Math.abs(b.maxX - pos.x);
+            const top = Math.abs(pos.z - b.minZ);
+            const bottom = Math.abs(b.maxZ - pos.z);
+            const m = Math.min(left, right, top, bottom);
+            if (m === left) pos.x = b.minX - radius;
+            else if (m === right) pos.x = b.maxX + radius;
+            else if (m === top) pos.z = b.minZ - radius;
+            else pos.z = b.maxZ + radius;
+          }
+        }
+      }
+      pos.x = Math.max(-ARENA_HALF + 2, Math.min(ARENA_HALF - 2, pos.x));
+      pos.z = Math.max(-ARENA_HALF + 2, Math.min(ARENA_HALF - 2, pos.z));
+    }
 
     const faceCanvas = document.createElement("canvas");
     faceCanvas.width = 256;
@@ -511,14 +546,15 @@
 
       camera.position.x = Math.max(-ARENA_HALF + 2, Math.min(ARENA_HALF - 2, camera.position.x));
       camera.position.z = Math.max(-ARENA_HALF + 2, Math.min(ARENA_HALF - 2, camera.position.z));
-
+      resolveWallCollisions(camera.position, 0.9);
       if (rageTimer > 0) rageTimer -= dt;
       const dx = camera.position.x - nextbot.position.x;
       const dz = camera.position.z - nextbot.position.z;
       const dist = Math.hypot(dx, dz) || 0.001;
-      const botSpeed = Math.min(13.5, 5.5 + elapsed * 0.2 + (rageTimer > 0 ? 3.5 : 0));
+      const botSpeed = Math.min(9.8, 3.6 + elapsed * 0.12 + (rageTimer > 0 ? 2.0 : 0));
       nextbot.position.x += (dx / dist) * botSpeed * dt;
       nextbot.position.z += (dz / dist) * botSpeed * dt;
+      resolveWallCollisions(nextbot.position, 1.4);
       nextbot.lookAt(camera.position.x, nextbot.position.y, camera.position.z);
 
       if (dist < 8.0) {
