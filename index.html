@@ -465,7 +465,7 @@
       requestAnimationFrame(animate);
     }
 
-    function gameOver() {
+   function gameOver() {
       running = false;
       document.exitPointerLock?.();
       stopAudio(currentAudio);
@@ -478,9 +478,10 @@
         localStorage.setItem("huangdi_nextbot_best", bestTime.toFixed(1));
         bestTxt.textContent = bestTime.toFixed(1);
       }
-      finalTimeTxt.textContent = elapsed.toFixed(1);
+      if (finalTimeTxt) finalTimeTxt.textContent = elapsed.toFixed(1);
       if (finalIdxTxt) finalIdxTxt.textContent = String(quoteIdx + 1);
       vignette.style.opacity = "0";
+      renderer.render(scene, camera);
       overScreen.classList.remove("hidden");
 
       const pickedIdx = pickRandomIndex(GAMEOVER_VOICES.length, lastGameoverIdx);
