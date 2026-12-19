@@ -428,9 +428,17 @@
     let fallbackTimer = 0;
     let nearCooldown = 0;
 
-    const SOUND_MIN_DIST = 3.5;
-    const SOUND_MAX_DIST = 68.0;
-
+    const SOUND_MIN_DIST = 5.0;   // 5m 內維持最高音量
+    const SOUND_MAX_DIST = 48.0;  // 超過 48m 幾乎聽不見
+    const SOUND_NEAR_BOOST = 1.75; // 靠近時的放大倍率（可改 1.5 ~ 2.2）
+    const SOUND_ROLLOFF = 2.8;    // 越大離遠掉得越快
+    function computeDistanceAttenuation(dist) 
+    {
+      if (dist <= SOUND_MIN_DIST) return SOUND_NEAR_BOOST;
+      if (dist >= SOUND_MAX_DIST) return 0.0;
+      const t = 1 - (dist - SOUND_MIN_DIST) / (SOUND_MAX_DIST - SOUND_MIN_DIST);
+      return Math.pow(t, SOUND_ROLLOFF) * SOUND_NEAR_BOOST;}
+    
     function ensureAudioContext() {
       if (!audioCtx) {
         const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -468,12 +476,12 @@
       }
     }
 
-    function updateSpatialVolumes(dist) {
+function updateSpatialVolumes(dist) {
       if (!soundOn || !audioCtx) return;
       const att = computeDistanceAttenuation(dist);
       const now = audioCtx.currentTime;
-      if (quoteGain) quoteGain.gain.setTargetAtTime(att, now, 0.06);
-      if (nearGain) nearGain.gain.setTargetAtTime(Math.min(1, att * 1.15), now, 0.05);
+      if (quoteGain) quoteGain.gain.setTargetAtTime(att, now, 0.05);
+      if (nearGain) nearGain.gain.setTargetAtTime(Math.min(2.2, att * 1.25), now, 0.04);
     }
 
     function stopAudio(audio) {
